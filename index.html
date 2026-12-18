@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speaker Concepts Visualizer</title>
+<meta name="claude:search" content="An interactive teaching tool from Audio University that shows how a loudspeaker makes bass. Visitors move sliders to see air moving, cone travel, box size, bass ports, bass EQ, missing-fundamental audio and how walls change the low end. Dark screens with green accents, a sidebar of demos and large animated drawings and frequency graphs, like a physics lab simulator for speakers.">
+<style>
+/* VOICE: a calm lab bench for students, built to sit behind Kyle on camera at 1080p and to be explored by members.
+   IDEA: a loudspeaker cutaway on a test bench, each demo one mechanism shown working.
+   PICTURE: large canvas drawings of cones, boxes, ports and air, beside frequency graphs.
+   COLOUR and TYPE: black ground, #00FF88 accent, Futura PT with Jost fallback. Fixed meanings: cone white, air pressure coral, air movement cyan, port amber, total output green, electrical signal yellow.
+   LAYOUT: sidebar of demos grouped by topic, one large stage per demo, readouts in a row, source line at the foot. Same shell as the Monitoring Concepts Visualizer. */
+@font-face { font-family: "Jost"; font-weight: 400; font-style: normal; font-display: block; src: url("fonts/jost-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Jost"; font-weight: 800; font-style: normal; font-display: block; src: url("fonts/jost-latin-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "Jost"; font-weight: 800; font-style: italic; font-display: block; src: url("fonts/jost-latin-800-italic.woff2") format("woff2"); }
+:root {
+  --bg: #000000; --panel: #111111; --line: #2b2b2b; --ink: #ffffff; --muted: #a8a8a8;
+  --accent: #00FF88; --pressure: #ff7a6b; --low: #3d5a9e; --velocity: #4cc9f0; --port: #ffb347; --warn: #ff7a6b; --signal: #ffe066;
+  --font-display: "Futura PT", Futura, Jost, "Century Gothic", sans-serif;
+  --font-body: "Futura PT", Futura, Jost, "Century Gothic", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); display: grid; grid-template-columns: 260px 1fr; }
+nav { border-right: 1px solid var(--line); background: var(--panel); padding: 16px 12px; overflow: auto; display: flex; flex-direction: column; gap: 3px; }
+nav .brand { font-family: var(--font-display); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: 22px; padding: 0 8px 10px; line-height: 1.05; border-bottom: 3px solid var(--accent); margin-bottom: 6px; }
+nav .brand .crest { display: block; height: 160px; width: auto; margin: 14px auto 30px; }
+nav .brand span { display: block; text-align: center; }
+nav .grp { font-size: 12.5px; font-weight: 800; color: #8a8a8a; padding: 12px 10px 3px; }
+nav a { display: grid; grid-template-columns: 24px 1fr; color: var(--muted); text-decoration: none; padding: 7px 10px; border-radius: 3px; font-size: 15px; line-height: 1.25; }
+nav a .n { color: #747474; font-variant-numeric: tabular-nums; }
+nav a:hover { color: var(--ink); background: #2b2b2b; }
+nav a[aria-current="page"], nav a[aria-current="page"] .n { color: #000; background: var(--accent); }
+nav .foot { margin-top: auto; color: var(--muted); font-size: 12.5px; padding: 12px 8px 4px; line-height: 1.45; }
+main { overflow: hidden; height: 100vh; padding: 16px 22px 14px; display: flex; flex-direction: column; gap: 10px; }
+main > * { flex: 0 0 auto; }
+main > .stage { flex: 1 1 0; min-height: 0; }
+h1 { font-family: var(--font-display); font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: -.01em; font-size: clamp(30px, 3.2vw, 50px); margin: 0; text-wrap: balance; line-height: 1.02; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 26px; align-items: flex-end; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 10px 2px; }
+.ctl { display: flex; flex-direction: column; gap: 5px; min-width: 170px; }
+.ctl label, .ctl .lab { font-size: 13.5px; color: var(--muted); }
+.ctl output { color: var(--ink); font-weight: 800; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 220px; accent-color: var(--accent); height: 28px; }
+select { background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; font: inherit; font-size: 15px; max-width: 300px; }
+.btn { border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 7px 12px; border-radius: 3px; cursor: pointer; font: inherit; font-size: 14px; min-height: 36px; }
+.btn:hover { border-color: var(--muted); }
+.btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: #000; font-weight: 800; }
+.btnrow { display: flex; flex-wrap: wrap; gap: 6px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stage { display: grid; gap: 12px; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); }
+.stage.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
+.stage.split { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+.col { display: grid; gap: 12px; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); min-height: 0; }
+.card { background: var(--panel); border: 0; border-radius: 3px; padding: 10px 12px; min-height: 0; display: flex; flex-direction: column; }
+.card h2 { font-family: var(--font-display); font-weight: 800; font-size: 17px; color: var(--ink); margin: 2px 2px 6px; }
+canvas { display: block; width: 100%; flex: 1 1 0; min-height: 0; }
+.readout { display: flex; flex-wrap: wrap; gap: 6px 0; }
+.stat { border-left: 3px solid var(--line); padding: 2px 28px 2px 14px; min-width: 170px; }
+.readout .stat:first-child { border-left-color: var(--accent); }
+.stat .k { color: var(--muted); font-size: 13.5px; }
+.stat .v { font-family: var(--font-display); font-weight: 800; font-size: clamp(22px, 2.8vh, 30px); font-variant-numeric: tabular-nums; line-height: 1.15; white-space: nowrap; }
+.stat .v small { font-size: 15px; color: var(--muted); font-family: var(--font-body); font-weight: 400; }
+.stat .v.bad { color: var(--warn); } .stat .v.good { color: var(--accent); }
+body:not(.detail) .more { display: none !important; }
+body:not(.detail) .col { grid-template-rows: minmax(0, 1fr); }
+nav .foot .btn { margin-top: 10px; width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14.5px; color: #c9c9c9; margin: 0 2px 6px; }
+.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.legend i.dash { background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 9px) !important; height: 3px; }
+.legend i.sq { width: 12px; height: 12px; border-radius: 3px; }
+body.present nav { display: none; }
+body.present { grid-template-columns: 1fr; }
+@media (max-width: 900px) {
+  body { display: block; height: auto; } html { height: auto; }
+  nav { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); gap: 4px; }
+  nav .brand { width: 100%; } nav .grp, nav .foot { display: none; }
+  nav a { grid-template-columns: 20px auto; font-size: 14px; padding: 7px 9px; }
+  main { overflow: visible; height: auto; padding: 14px; }
+  .stage.two, .col { grid-template-columns: 1fr; grid-template-rows: auto; }
+  canvas { flex: none; height: 320px; }
+  input[type=range] { width: 100%; } .ctl { min-width: 0; flex: 1 1 200px; }
+  .stat { min-width: 0; flex: 1 1 150px; }
+}
+@media (max-height: 820px) and (min-width: 901px) {
+  main { gap: 7px; padding: 10px 16px 8px; } h1 { font-size: 30px; }
+  .controls { padding: 7px 10px; gap: 6px 16px; } .ctl { gap: 3px; min-width: 130px; } input[type=range] { width: 160px; }
+  .stat { padding: 4px 10px; min-width: 140px; } .stat .v { font-size: 21px; } .stat .k { font-size: 12px; }
+  .card { padding: 6px 10px; } .card h2 { font-size: 13.5px; margin-bottom: 3px; } .legend { font-size: 13px; margin-bottom: 3px; }
+  .btn { padding: 4px 9px; font-size: 13px; min-height: 30px; }
+  body { grid-template-columns: 220px 1fr; } nav a { font-size: 13.5px; padding: 5px 8px; } nav .grp { padding-top: 8px; }
+}
+</style>
+</head>
+<body>
+<nav aria-label="Demos" id="nav">
+  <div class="brand"><img class="crest" src="img/crest-on-dark.svg" alt="Audio University"><span>Speaker Concepts</span></div>
+  <div class="foot"><b>P</b> hide menu · <b>F</b> fullscreen · <b>D</b> all details · <b>arrows</b> next demo<button class="btn" id="detail-btn" aria-pressed="false">Show all details</button></div>
+</nav>
+<main id="main"></main>
+<script>
+"use strict";
+{
+const C = 343, RHO = 1.2, P0 = 20e-6, FT = 0.3048, IN = 0.0254, TAU = 2 * Math.PI;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const COL = {};
+function loadCols() { ["--ink","--muted","--line","--accent","--pressure","--low","--velocity","--port","--panel","--bg","--warn","--signal"].forEach(k => COL[k.slice(2)] = css(k)); }
+const FONT = '400 15px "Futura PT", Futura, Jost, sans-serif', FONTB = '800 15px "Futura PT", Futura, Jost, sans-serif';
+const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ---------- complex numbers as [re, im] ----------
+const cx = (re, im) => [re, im || 0];
+const cadd = (a, b) => [a[0] + b[0], a[1] + b[1]];
+const csub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+const cmul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+const cdiv = (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; };
+const cabs = a => Math.hypot(a[0], a[1]);
+const cscale = (a, k) => [a[0] * k, a[1] * k];
+const cexp = ph => [Math.cos(ph), Math.sin(ph)];
+const cpow = (a, n) => { let r = [1, 0]; for (let i = 0; i < n; i++) r = cmul(r, a); return r; };
+
+// ---------- generic drivers (typical values for each size, not any product) ----------
+// fs Hz, qts, vas litres, sd m^2, xmax m (one way, peak)
+const DRV = {
+  d3:  { name: "3 inch woofer",  fs: 60, qts: 0.40, vas: 1.5, sd: 30e-4,  xmax: 5e-3 },
+  d5:  { name: "5 inch woofer",  fs: 55, qts: 0.38, vas: 6,   sd: 85e-4,  xmax: 5e-3 },
+  d8:  { name: "8 inch woofer",  fs: 38, qts: 0.36, vas: 35,  sd: 220e-4, xmax: 7e-3 },
+  d12: { name: "12 inch woofer", fs: 42, qts: 0.32, vas: 110, sd: 530e-4, xmax: 7e-3 }
+};
+const SIZES = [
+  { id: "phone", name: "Phone speaker", sd: 1.5e-4, xmax: 0.3e-3, dia: 0.6 },
+  { id: "s2", name: "2 inch", sd: 13e-4, xmax: 2e-3, dia: 2 },
+  { id: "s3", name: "3 inch", sd: 30e-4, xmax: 4e-3, dia: 3 },
+  { id: "s5", name: "5 inch", sd: 85e-4, xmax: 5e-3, dia: 5 },
+  { id: "s8", name: "8 inch", sd: 220e-4, xmax: 7e-3, dia: 8 },
+  { id: "s12", name: "12 inch", sd: 530e-4, xmax: 7e-3, dia: 12 },
+  { id: "s15", name: "15 inch", sd: 855e-4, xmax: 8e-3, dia: 15 },
+  { id: "s18", name: "18 inch", sd: 1150e-4, xmax: 9e-3, dia: 18 }
+];
+const QL = 7; // typical box leakage loss
+
+// Sound pressure (Pa rms) <-> level
+const splToPa = spl => P0 * Math.pow(10, spl / 20);
+const paToSpl = p => 20 * Math.log10(Math.max(p, 1e-12) / P0);
+// Peak cone travel (m) for a piston in a large wall (half space) to make this level at 1 m
+// full = true: speaker in open air (full space), which needs twice the travel of a speaker in a large wall
+function travelFor(f, spl, sd, full) { const w = TAU * f; return (full ? 2 : 1) * Math.SQRT2 * splToPa(spl) * TAU * 1 / (RHO * sd * w * w); }
+
+// Thiele/Small sealed box, normalised: returns { g: total, cone: cone part, x: cone travel relative to free-air static }
+function sealed(f, d, vbL) {
+  const a = d.vas / vbL, Ts = 1 / (TAU * d.fs), s = cx(0, TAU * f);
+  const sTs = cscale(s, Ts), s2 = cmul(sTs, sTs);
+  const den = cadd(cadd(s2, cscale(sTs, 1 / d.qts)), cx(1 + a));
+  const x = cdiv(cx(1), den), g = cmul(s2, x);
+  return { g, cone: g, port: cx(0), x };
+}
+// Thiele/Small vented box (Small, 1973) with leakage QL
+function vented(f, d, vbL, fb) {
+  const a = d.vas / vbL, Ts = 1 / (TAU * d.fs), Tb = 1 / (TAU * fb), s = cx(0, TAU * f);
+  const s1 = s, s2 = cmul(s, s), s3 = cmul(s2, s), s4 = cmul(s3, s);
+  const D = cadd(cadd(cadd(cadd(
+    cscale(s4, Tb * Tb * Ts * Ts),
+    cscale(s3, Tb * Tb * Ts / d.qts + Tb * Ts * Ts / QL)),
+    cscale(s2, (a + 1) * Tb * Tb + Tb * Ts / (QL * d.qts) + Ts * Ts)),
+    cscale(s1, Tb / QL + Ts / d.qts)), cx(1));
+  const xn = cadd(cadd(cscale(s2, Tb * Tb), cscale(s1, Tb / QL)), cx(1));
+  const x = cdiv(xn, D), cone = cmul(cscale(s2, Ts * Ts), x);
+  const g = cdiv(cscale(s4, Tb * Tb * Ts * Ts), D);
+  return { g, cone, port: csub(g, cone), x };
+}
+// Passive radiator box: the port swapped for an unpowered cone on a spring.
+// fb = tuning (where the driven cone moves least); the radiator's own resonance fp = PR_RATIO * fb.
+// Lumped model: driver (Ts, Qts), box compliance (a = Vas/Vb), radiator mass + suspension (fp, Qp).
+const PR_RATIO = 0.6, PR_Q = 7;
+function passive(f, d, vbL, fb) {
+  const a = d.vas / vbL, Ts = 1 / (TAU * d.fs), wb = TAU * fb, wp = wb * PR_RATIO, wm = Math.sqrt(wb * wb - wp * wp), s = cx(0, TAU * f);
+  const sT = cscale(s, Ts), Dd = cadd(cadd(cmul(sT, sT), cscale(sT, 1 / d.qts)), cx(1));
+  const sm = cscale(s, 1 / wm), Dp = cadd(cadd(cmul(sm, sm), cscale(sm, 1 / PR_Q)), cx(wp * wp / (wm * wm)));
+  const r = cdiv(Dp, cadd(Dp, cx(1)));
+  const xc = cdiv(cx(1), cadd(Dd, cscale(r, a))), xp = cdiv(cscale(xc, -1), cadd(Dp, cx(1)));
+  const k = cmul(sT, sT), cone = cmul(k, xc), port = cmul(k, xp);
+  return { g: cadd(cone, port), cone, port, x: xc, fp: fb * PR_RATIO };
+}
+// F3: lowest frequency where the response is still within 3 dB of the top
+function cornerOf(fn, f0, f1, dbDown) {
+  const fs = logSpace(f0, f1, 600); let last = f1;
+  for (let i = fs.length - 1; i >= 0; i--) { if (db(cabs(fn(fs[i]).g)) < -(dbDown || 3)) return last; last = fs[i]; }
+  return f0;
+}
+// Port length (m) for a tuning, with the usual end correction (one flanged end, one free)
+function portLength(fb, vbL, dia) { const Sp = Math.PI * dia * dia / 4, w = TAU * fb; return Sp * C * C / (w * w * vbL / 1000) - 0.732 * dia; }
+function portTune(L, vbL, dia) { const Sp = Math.PI * dia * dia / 4; return C / TAU * Math.sqrt(Sp / ((vbL / 1000) * (L + 0.732 * dia))); }
+
+// ---------- drawing helpers ----------
+function prep(cv) {
+  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  const W = Math.max(1, Math.round(r.width * d)), H = Math.max(1, Math.round(r.height * d));
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const c = cv.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, r.width, r.height);
+  c.font = FONT; c.textBaseline = "middle"; c.lineCap = "round";
+  return { c, w: r.width, h: r.height, cv };
+}
+function fmtHz(f) { return f >= 1000 ? (f / 1000).toFixed(f >= 10000 || Math.round(f) % 1000 === 0 ? 0 : 1) + "k" : String(Math.round(f)); }
+function pill(c, text, x, y, color, align) {
+  c.font = FONTB; const w = c.measureText(text).width + 14;
+  let x0 = align === "center" ? x - w / 2 : align === "right" ? x - w : x;
+  const cw = c.canvas.width / (c.getTransform().a || 1); x0 = Math.max(4, Math.min(x0, cw - w - 4));
+  c.fillStyle = "rgba(17,17,17,.92)"; c.beginPath(); c.roundRect ? c.roundRect(x0, y - 13, w, 26, 3) : c.rect(x0, y - 13, w, 26); c.fill();
+  c.fillStyle = color; c.textAlign = "left"; c.fillText(text, x0 + 7, y); c.font = FONT;
+}
+function freqFrame(g, f0, f1, y0, y1, yLabel, ticks, fticks, yfmt) {
+  const { c, w, h } = g; const L = 62, R = 16, T = 14, B = 40;
+  const X = f => L + (Math.log10(f / f0) / Math.log10(f1 / f0)) * (w - L - R);
+  const Y = v => T + (1 - (v - y0) / (y1 - y0)) * (h - T - B);
+  c.strokeStyle = COL.line; c.lineWidth = 1; c.fillStyle = COL.muted;
+  const fts = (fticks || [20,30,50,100,200,300,500,1000,2000,3000,5000,10000,20000]).filter(f => f >= f0 && f <= f1);
+  c.textAlign = "center";
+  fts.forEach(f => { c.beginPath(); c.moveTo(X(f), T); c.lineTo(X(f), h - B); c.stroke(); if (w > 420 || [20,50,100,200,500,1000,2000,5000,10000,20000].includes(f)) c.fillText(fmtHz(f), X(f), h - B + 15); });
+  c.textAlign = "right";
+  (ticks || []).forEach(v => { c.beginPath(); c.moveTo(L, Y(v)); c.lineTo(w - R, Y(v)); c.stroke(); c.fillText(yfmt ? yfmt(v) : (v > 0 ? "+" : "") + v, L - 8, Y(v)); });
+  if (yLabel) { c.save(); c.translate(14, (T + h - B) / 2); c.rotate(-Math.PI / 2); c.textAlign = "center"; c.fillText(yLabel, 0, 0); c.restore(); }
+  c.textAlign = "center"; c.fillText("Frequency (Hz)", (L + w - R) / 2, h - 9);
+  return { X, Y, L, R, T, B, w, h, clip() { c.save(); c.beginPath(); c.rect(L, T, w - L - R, h - T - B); c.clip(); } };
+}
+function curve(c, fr, pts, color, width, dash) {
+  c.strokeStyle = color; c.lineWidth = width || 2.5; c.lineJoin = "round"; c.setLineDash(dash || []); c.beginPath();
+  let started = false;
+  pts.forEach(([f, v]) => { if (!isFinite(v)) { started = false; return; } const x = fr.X(f), y = fr.Y(v); started ? c.lineTo(x, y) : c.moveTo(x, y); started = true; });
+  c.stroke(); c.setLineDash([]);
+}
+function vline(c, fr, f, color, dash) { c.strokeStyle = color; c.lineWidth = 1.5; c.setLineDash(dash || [5, 5]); c.beginPath(); c.moveTo(fr.X(f), fr.T); c.lineTo(fr.X(f), fr.h - fr.B); c.stroke(); c.setLineDash([]); }
+function hline(c, fr, v, color, dash, width) { c.strokeStyle = color; c.lineWidth = width || 1.5; c.setLineDash(dash || [6, 6]); c.beginPath(); c.moveTo(fr.L, fr.Y(v)); c.lineTo(fr.w - fr.R, fr.Y(v)); c.stroke(); c.setLineDash([]); }
+function dot(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
+function logSpace(f0, f1, n) { const out = []; for (let i = 0; i < n; i++) out.push(f0 * Math.pow(f1 / f0, i / (n - 1))); return out; }
+const db = x => 20 * Math.log10(Math.max(x, 1e-9));
+const clampv = (v, a, b) => Math.max(a, Math.min(b, v));
+function arrow(c, x1, y1, x2, y2, col, w) {
+  c.strokeStyle = col; c.fillStyle = col; c.lineWidth = w || 3; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+  const a = Math.atan2(y2 - y1, x2 - x1), s = 11; c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - s * Math.cos(a - .4), y2 - s * Math.sin(a - .4)); c.lineTo(x2 - s * Math.cos(a + .4), y2 - s * Math.sin(a + .4)); c.closePath(); c.fill();
+}
+function rrect(c, x, y, w, h, r) { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); }
+// Side view of a driver facing right: magnet at left, cone flaring to the right. cx,cy = centre of cone base, R = cone radius in px, off = cone displacement px
+function driverSide(c, x, y, R, off, opts) {
+  opts = opts || {};
+  const depth = R * 0.75, mag = R * 0.5;
+  c.fillStyle = "#3a3a3a"; rrect(c, x - depth - mag * 0.9, y - mag * 0.55, mag * 0.9, mag * 1.1, 4); c.fill();      // magnet
+  c.strokeStyle = "#5a5a5a"; c.lineWidth = 2; c.beginPath(); c.moveTo(x - depth, y - mag * 0.35); c.lineTo(x, y - R * 1.05); c.moveTo(x - depth, y + mag * 0.35); c.lineTo(x, y + R * 1.05); c.stroke(); // basket
+  c.strokeStyle = opts.over ? COL.warn : COL.ink; c.lineWidth = 3.5;
+  c.beginPath(); c.moveTo(x - depth * 0.85 + off, y - R * 0.16); c.lineTo(x + off, y - R * 0.92); c.moveTo(x - depth * 0.85 + off, y + R * 0.16); c.lineTo(x + off, y + R * 0.92); c.stroke(); // cone
+  c.lineWidth = 2.5; c.beginPath(); c.moveTo(x + off, y - R * 0.92); c.quadraticCurveTo(x + off * 0.5 + 6, y - R * 0.99, x, y - R * 1.05); c.moveTo(x + off, y + R * 0.92); c.quadraticCurveTo(x + off * 0.5 + 6, y + R * 0.99, x, y + R * 1.05); c.stroke(); // surround
+  c.fillStyle = opts.over ? COL.warn : COL.ink; c.beginPath(); c.ellipse(x - depth * 0.85 + off + 3, y, 5, R * 0.18, 0, 0, TAU); c.fill(); // dust cap
+}
+
+// ---------- UI helpers ----------
+const $ = id => document.getElementById(id);
+const num = id => parseFloat($(id).value);
+function slider(id, label, min, max, step, val, fmt) {
+  return `<div class="ctl"><label for="${id}">${label} <output id="${id}-o"></output></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}" data-fmt="${fmt || ""}"></div>`;
+}
+function selectBox(id, label, opts, val) {
+  return `<div class="ctl"><label for="${id}">${label}</label><select id="${id}">${opts.map(([v, t]) => `<option value="${v}"${v === val ? " selected" : ""}>${t}</option>`).join("")}</select></div>`;
+}
+function toggles(label, items) { return `<div class="ctl"><span class="lab">${label}</span><div class="btnrow">${items.map(([id, t, on]) => `<button class="btn" id="${id}" aria-pressed="${on ? "true" : "false"}">${t}</button>`).join("")}</div></div>`; }
+function stat(id, k) { return `<div class="stat"><div class="k">${k}</div><div class="v" id="${id}">–</div></div>`; }
+const on = id => $(id).getAttribute("aria-pressed") === "true";
+function setStat(id, html, cls) { const e = $(id); e.innerHTML = html; e.className = "v" + (cls ? " " + cls : ""); }
+const logv = id => Math.pow(10, num(id)); // sliders that move on a log scale store log10 of the value
+function fmtOut(v, f) {
+  switch (f) {
+    case "loghz": { const x = Math.pow(10, v); return (x >= 1000 ? (x / 1000).toFixed(1) + " k" : Math.round(x) + " ") + "Hz"; }
+    case "hz": return Math.round(v) + " Hz";
+    case "logL": { const x = Math.pow(10, v); return (x < 10 ? x.toFixed(1) : Math.round(x)) + " L (" + (x * 0.0353147).toFixed(x < 3 ? 2 : 1) + " cu ft)"; }
+    case "db": return Math.round(v) + " dB";
+    case "dbs": return (v > 0 ? "+" : "") + v + " dB";
+    case "cm": return v.toFixed(1) + " cm (" + (v / 2.54).toFixed(2) + " in)";
+    case "ft": return v.toFixed(1) + " ft (" + (v * FT).toFixed(2) + " m)";
+    case "m": return v.toFixed(1) + " m (" + (v / FT).toFixed(1) + " ft)";
+    case "pm": return "±" + v + " dB";
+    case "n": return String(v);
+    default: return String(v);
+  }
+}
+let measureCtx = null;
+function syncOutputs(root) {
+  root.querySelectorAll("input[type=range]").forEach(r => {
+    const o = $(r.id + "-o"); if (!o) return; const v = parseFloat(r.value), f = r.dataset.fmt;
+    o.textContent = fmtOut(v, f);
+    if (!o.dataset.mw) {
+      measureCtx = measureCtx || document.createElement("canvas").getContext("2d");
+      const cs = getComputedStyle(o); measureCtx.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+      const lo = parseFloat(r.min), hi = parseFloat(r.max); let w = 0;
+      for (let i = 0; i <= 200; i++) w = Math.max(w, measureCtx.measureText(fmtOut(lo + (hi - lo) * i / 200, f)).width);
+      o.style.display = "inline-block"; o.style.minWidth = (w / parseFloat(cs.fontSize) + 0.15).toFixed(2) + "em"; o.dataset.mw = "1";
+    }
+  });
+}
+function fmtLen(m) { return m < 0.01 ? (m * 1000).toFixed(m < 0.001 ? 2 : 1) + " mm" : m < 1 ? (m * 100).toFixed(1) + " cm" : m.toFixed(2) + " m"; }
+function fmtMM(m) { const mm = m * 1000; return (mm < 0.1 ? mm.toFixed(3) : mm < 10 ? mm.toFixed(2) : mm < 100 ? mm.toFixed(1) : Math.round(mm)) + " mm"; }
+function fmtW(w) { return w < 1 ? w.toFixed(2) + " W" : w < 10 ? w.toFixed(1) + " W" : Math.round(w).toLocaleString("en-US") + " W"; }
+
+// ---------- audio ----------
+const audio = { ctx: null, nodes: [], gain: null };
+function audioCtx() { if (!audio.ctx) audio.ctx = new (window.AudioContext || window.webkitAudioContext)(); audio.ctx.resume(); return audio.ctx; }
+function audioStop() {
+  try { if (audio.gain && audio.ctx) { const t = audio.ctx.currentTime; audio.gain.gain.cancelScheduledValues(t); audio.gain.gain.setValueAtTime(audio.gain.gain.value, t); audio.gain.gain.linearRampToValueAtTime(0, t + 0.08); } } catch (e) {}
+  const old = audio.nodes; audio.nodes = []; audio.gain = null;
+  setTimeout(() => old.forEach(n => { try { n.stop(); } catch (e) {} try { n.disconnect(); } catch (e) {} }), 120);
+  document.querySelectorAll("[data-playing]").forEach(b => { b.setAttribute("aria-pressed", "false"); b.removeAttribute("data-playing"); });
+}
+// Plays a set of sine partials [[freq, amp], ...] with a short fade in, at a safe level
+function playTones(parts, level, normSum) {
+  try {
+    const ctx = audioCtx(); audioStop();
+    const g = ctx.createGain(); g.gain.value = 0; g.connect(ctx.destination);
+    const sum = normSum || parts.reduce((a, p) => a + p[1], 0) || 1, lv = (level || 0.18) / sum;
+    parts.forEach(([f, a]) => { const o = ctx.createOscillator(); o.type = "sine"; o.frequency.value = f; const pg = ctx.createGain(); pg.gain.value = a * lv; o.connect(pg).connect(g); o.start(); audio.nodes.push(o); });
+    g.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.25); audio.gain = g; return true;
+  } catch (e) { return false; }
+}
+
+// ---------- animation ----------
+const anim = { raf: 0, t0: 0, paused: reduceMotion, fn: null };
+function animStart(fn) { anim.fn = fn; cancelAnimationFrame(anim.raf); const loop = t => { if (!anim.fn) return; if (!anim.paused && !document.hidden) anim.fn(t / 1000); anim.raf = requestAnimationFrame(loop); }; anim.raf = requestAnimationFrame(loop); }
+function animStop() { anim.fn = null; cancelAnimationFrame(anim.raf); }
+function animButton() { return `<div class="ctl"><span class="lab">Animation</span><div class="btnrow"><button class="btn" id="anim-btn" aria-pressed="${anim.paused ? "false" : "true"}">${anim.paused ? "Play" : "Pause"}</button></div></div>`; }
+function bindAnimButton(redraw) { const b = $("anim-btn"); if (!b) return; b.onclick = () => { anim.paused = !anim.paused; b.textContent = anim.paused ? "Play" : "Pause"; b.setAttribute("aria-pressed", anim.paused ? "false" : "true"); if (anim.paused && redraw) redraw(); }; }
+let animTime = 0; // shared clock that only advances while playing
+let lastFrame = 0;
+function tick(t) { const dt = lastFrame ? Math.min(t - lastFrame, 0.1) : 0; lastFrame = t; animTime += dt; return animTime; }
+
+// Animation speed follows the frequency, slowed down so the eye can follow it: 20 Hz plays at 0.25 cycles a second, 2 kHz at 2.5
+function visHz(f) { return 0.25 * Math.sqrt(f / 20); }
+function advance(o, hz) { const now = animTime, dt = o.lt === undefined ? 0 : Math.min(Math.max(now - o.lt, 0), 0.1); o.ph = (o.ph || 0) + TAU * hz * dt; o.lt = now; return o.ph; }
+function slowStr(f) { const k = f / visHz(f); return "about " + (k < 100 ? Math.round(k / 5) * 5 : Math.round(k / 10) * 10).toLocaleString("en-US") + "×"; }
+
+const DEMOS = [];
+
+// ===== 1. Moving air =====
+DEMOS.push({
+  id: "moving-air", group: "Drivers and boxes", title: "Speaker basics",
+  more: ["#ma-l", "#ma-w", "#ma-per", "#ma-cyc"],
+  html: () => `<div class="controls">
+      ${slider("ma-f", "Frequency", 1.301, 3.301, .005, 2, "loghz")}
+      ${slider("ma-l", "Motion scale", 1, 10, 1, 6, "n")}
+      ${selectBox("ma-w", "View width", [["1", "1 m (3.3 ft)"], ["4", "4 m (13 ft)"], ["16", "16 m (52 ft)"]], "4")}
+      ${animButton()}
+    </div>
+    <div class="readout">${stat("ma-wl", "One wavelength")}${stat("ma-per", "Period")}${stat("ma-cyc", "Cycles in view")}${stat("ma-slow", "Slowed down by")}</div>
+    <div class="stage"><div class="card"><div class="legend"><span><i class="sq" style="background:var(--signal)"></i>Signal</span><span><i class="sq" style="background:var(--pressure)"></i>Higher pressure</span><span><i class="sq" style="background:var(--low)"></i>Lower pressure</span><span><i class="sq" style="background:var(--velocity)"></i>Air particle (moves in place)</span></div><canvas id="ma-cv"></canvas></div></div>`,
+  init() { bindAnimButton(() => this.frame(animTime)); animStart(t => this.frame(tick(t))); },
+  draw() {
+    const f = logv("ma-f"), lam = C / f, Wm = num("ma-w");
+    setStat("ma-wl", lam >= 1 ? lam.toFixed(2) + " m <small>(" + (lam / FT).toFixed(1) + " ft)</small>" : (lam * 100).toFixed(1) + " cm <small>(" + (lam / IN).toFixed(1) + " in)</small>");
+    setStat("ma-per", (1000 / f).toFixed(f > 100 ? 2 : 1) + " ms");
+    setStat("ma-cyc", (Wm / lam < 1 ? (Wm / lam).toFixed(2) : (Wm / lam).toFixed(1)));
+    setStat("ma-slow", slowStr(f));
+    this.frame(animTime);
+  },
+  frame(t) {
+    const G = prep($("ma-cv")), c = G.c, w = G.w, h = G.h;
+    const f = logv("ma-f"), lam = C / f, Wm = num("ma-w"), lv = num("ma-l") / 10;
+    const R = Math.min(h * 0.3, 90), x0 = Math.min(150, w * 0.18) + R * 1.3, cy = h * 0.45, fx0 = x0 + 14, fx1 = w - 16, fw = fx1 - fx0;
+    const lamPx = lam / Wm * fw, k = TAU / lamPx, ph = advance(this, visHz(f)), A = 2 + 5 * lv;
+    // pressure field spreading out from the cone in rings, fading with distance and toward the edges
+    const cell = 4, gw = Math.ceil((w - x0) / cell), gh = Math.ceil(h / cell);
+    if (!this.fld || this.fld.gw !== gw || this.fld.gh !== gh || this.fld.x0 !== x0) {
+      const r = new Float32Array(gw * gh), fade = new Float32Array(gw * gh);
+      for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+        const px = x0 + (i + .5) * cell, py = (j + .5) * cell, d = Math.hypot(px - x0, py - cy);
+        const edge = Math.min(1, (w - px) / 60, py / 50, (h - py) / 50, (px - x0) / 40), ang = 0.35 + 0.65 * Math.max(0, (px - x0) / (d || 1));
+        r[j * gw + i] = d; fade[j * gw + i] = Math.max(0, edge) * ang * (1 / (1 + d / (w * 0.6)));
+      }
+      const cv = document.createElement("canvas"); cv.width = gw; cv.height = gh;
+      this.fld = { gw, gh, x0, r, fade, cv, img: cv.getContext("2d").createImageData(gw, gh) };
+    }
+    { const F = this.fld, dd = F.img.data, gain = 0.3 + 0.7 * lv, pr = [255, 122, 107], lo = [61, 90, 158];
+      for (let n = 0; n < gw * gh; n++) { const p = Math.cos(ph - k * F.r[n]), a = Math.abs(p) * F.fade[n] * gain, col = p > 0 ? pr : lo;
+        dd[n * 4] = col[0]; dd[n * 4 + 1] = col[1]; dd[n * 4 + 2] = col[2]; dd[n * 4 + 3] = Math.min(255, a * 255); }
+      F.cv.getContext("2d").putImageData(F.img, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(F.cv, x0, 0, gw * cell, gh * cell); }
+    // air particles, each moving back and forth along the direction the sound travels
+    const sp = Math.max(14, Math.min(19, h / 22)), hiX = x0 + 14 + Math.round(fw * 0.33 / sp) * sp, hiY = cy;
+    if (lamPx >= 3 * sp) {
+    for (let y = cy - Math.floor(cy / sp) * sp; y < h; y += sp) for (let x = x0 + 14; x < w - 6; x += sp) {
+      const dx = x - x0, dy = y - cy, d = Math.hypot(dx, dy) || 1, edge = Math.min(1, (w - x) / 60, y / 40, (h - y) / 40, (x - x0) / 40) * (0.35 + 0.65 * Math.max(0, dx / d));
+      if (edge <= 0 || d < R * 0.9) continue;
+      if (Math.abs(x - hiX) < 1 && Math.abs(y - hiY) < 1) continue;
+      const m = A * Math.sin(ph - k * d);
+      dot(c, x + m * dx / d, y + m * dy / d, 2.1, "rgba(255,255,255," + (0.8 * edge).toFixed(2) + ")");
+    }
+    { const d = hiX - x0, m = A * Math.sin(ph - k * d);
+      c.strokeStyle = COL.velocity; c.lineWidth = 2; c.beginPath(); c.moveTo(hiX - A, hiY + 11); c.lineTo(hiX + A, hiY + 11); c.stroke();
+      dot(c, hiX + m, hiY, 5.5, COL.velocity); }
+    } else pill(c, "Too short to show at this width", x0 + 20, 18, COL.muted);
+    // driver
+    driverSide(c, x0, cy, R, A * 0.9 * Math.sin(ph));
+    // speaker wires carrying the signal, + on top and - below
+    const sig = Math.sin(ph), mbx = x0 - R * 0.75 - R * 0.45, wy = R * 0.13, wx0 = 22, sp2 = 16, shift = 7 * sig;
+    [[cy - wy, "+", 1], [cy + wy, "−", -1]].forEach(([y, lab, dir]) => {
+      c.strokeStyle = "#555"; c.lineWidth = 4; c.beginPath(); c.moveTo(wx0, y); c.lineTo(mbx, y); c.stroke();
+      c.strokeStyle = COL.signal; c.globalAlpha = 0.25 + 0.75 * Math.abs(sig); c.lineWidth = 2; c.beginPath(); c.moveTo(wx0, y); c.lineTo(mbx, y); c.stroke(); c.globalAlpha = 1;
+      for (let x = wx0 + 8; x < mbx - 4; x += sp2) { const xx = x + dir * shift; if (xx > wx0 && xx < mbx) dot(c, xx, y, 2.6, COL.signal); }
+      c.fillStyle = COL.ink; c.font = FONTB; c.textAlign = "center"; c.fillText(lab, wx0 - 10, y); c.font = FONT;
+    });
+    // small trace of the signal, the cone follows it
+    const sx0 = wx0, sx1 = Math.max(mbx, wx0 + 120), sy0 = h - 120, sh = 56;
+    c.strokeStyle = COL.line; c.lineWidth = 1; c.strokeRect(sx0, sy0, sx1 - sx0, sh);
+    c.strokeStyle = COL.signal; c.lineWidth = 2; c.beginPath();
+    const cyc = visHz(f) * 3; // the last 3 seconds of the slowed-down signal, so higher notes show more, shorter cycles
+    for (let i = 0; i <= 240; i++) { const xx = sx0 + (sx1 - sx0) * i / 240, v = Math.sin(ph - (1 - i / 240) * TAU * cyc); i ? c.lineTo(xx, sy0 + sh / 2 - v * sh * 0.4) : c.moveTo(xx, sy0 + sh / 2 - v * sh * 0.4); }
+    c.stroke(); dot(c, sx1, sy0 + sh / 2 - sig * sh * 0.4, 4.5, COL.signal);
+    c.fillStyle = COL.muted; c.textAlign = "left"; c.fillText("Signal", sx0, sy0 - 12);
+    // wavelength ruler
+    const ry = h - 26;
+    if (lamPx < fw - 10) {
+      const rx0 = fx0 + 6, rx1 = rx0 + lamPx;
+      c.strokeStyle = COL.ink; c.lineWidth = 1.5; c.beginPath(); c.moveTo(rx0, ry); c.lineTo(rx1, ry); c.moveTo(rx0, ry - 7); c.lineTo(rx0, ry + 7); c.moveTo(rx1, ry - 7); c.lineTo(rx1, ry + 7); c.stroke();
+      pill(c, "One wavelength", (rx0 + rx1) / 2, ry - 20, COL.ink, "center");
+    } else pill(c, "Wavelength is wider than the view", fx0 + 6, ry - 10, COL.muted);
+  }
+});
+
+// ===== 2. Cone travel =====
+DEMOS.push({
+  id: "cone-travel", group: "Drivers and boxes", title: "Speaker excursion",
+  more: ["#ct-lim", "#ct-max"],
+  html: () => `<div class="controls">
+      ${slider("ct-f", "Frequency", 1.301, 2.699, .005, 1.699, "loghz")}
+      ${selectBox("ct-s", "Cone size", SIZES.map(s => [s.id, s.name]), "s3")}
+      ${slider("ct-l", "Level at 1 m", 70, 110, 1, 90, "db")}
+    </div>
+    <div class="readout">${stat("ct-x", "Excursion needed")}${stat("ct-lim", "Typical excursion limit")}${stat("ct-max", "Max level within the limit")}${stat("ct-oct", "One octave lower")}</div>
+    <div class="stage two"><div class="card"><h2>Cone</h2><canvas id="ct-cv"></canvas></div>
+    <div class="card"><h2>Excursion by frequency</h2><div class="legend"><span><i style="background:var(--accent)"></i>This cone</span><span><i style="background:#555"></i>Other sizes</span><span><i class="dash" style="color:var(--pressure)"></i>Typical limit</span></div><canvas id="ct-plot"></canvas></div></div>`,
+  init() { animStart(t => this.frame(tick(t))); },
+  size() { return SIZES.find(s => s.id === $("ct-s").value); },
+  draw() {
+    const f = logv("ct-f"), L = num("ct-l"), s = this.size(), x = travelFor(f, L, s.sd);
+    setStat("ct-x", fmtMM(x), x > s.xmax ? "bad" : "good");
+    setStat("ct-lim", "±" + fmtMM(s.xmax));
+    setStat("ct-max", Math.round(L + db(s.xmax / x)) + " dB");
+    setStat("ct-oct", fmtMM(x * 4));
+    const P = prep($("ct-plot")), fr = freqFrame(P, 20, 500, -2, 3, "Excursion (mm, one way)", [-2, -1, 0, 1, 2, 3], [20, 30, 50, 100, 200, 300, 500], v => String(Math.pow(10, v + 0)));
+    fr.clip(); const fs = logSpace(20, 500, 200);
+    SIZES.forEach(z => { if (z.id !== s.id) curve(P.c, fr, fs.map(q => [q, Math.log10(travelFor(q, L, z.sd) * 1000)]), "#4a4a4a", 1.5); });
+    hline(P.c, fr, Math.log10(s.xmax * 1000), COL.pressure, [7, 6], 2);
+    curve(P.c, fr, fs.map(q => [q, Math.log10(travelFor(q, L, s.sd) * 1000)]), COL.accent, 3);
+    dot(P.c, fr.X(f), fr.Y(Math.log10(x * 1000)), 6, COL.accent); P.c.restore();
+    pill(P.c, s.name, fr.X(28), fr.Y(Math.log10(travelFor(28, L, s.sd) * 1000)) + (travelFor(28, L, s.sd) * 1000 > 300 ? 22 : -22), COL.accent);
+    this.frame(animTime);
+  },
+  frame(t) {
+    const G = prep($("ct-cv")), c = G.c, s = this.size(), f = logv("ct-f"), x = travelFor(f, num("ct-l"), s.sd), over = x > s.xmax;
+    const R = Math.min(G.h * 0.34, G.w * 0.26), cx0 = G.w * 0.5, cy = G.h * 0.52, scale = R * 0.2 / s.xmax;
+    const amp = Math.min(x, s.xmax * 1.6) * scale, off = amp * Math.sin(advance(this, visHz(f)));
+    // limit marks at the cone's outer edge
+    c.strokeStyle = COL.pressure; c.lineWidth = 2; c.setLineDash([6, 5]);
+    [-1, 1].forEach(sg => { const lx = cx0 + sg * s.xmax * scale; c.beginPath(); c.moveTo(lx, cy - R * 1.25); c.lineTo(lx, cy + R * 1.25); c.stroke(); });
+    c.setLineDash([]);
+    driverSide(c, cx0, cy, R, over ? clampv(off, -s.xmax * scale, s.xmax * scale) : off, { over });
+    pill(c, "Limit", cx0 + s.xmax * scale + 8, cy - R * 1.25 + 4, COL.pressure);
+    pill(c, over ? "Over the limit" : "Within the limit", G.w / 2, G.h - 22, over ? COL.warn : COL.accent, "center");
+    pill(c, s.name + " cone (not to scale)", 8, 18, COL.muted);
+  }
+});
+
+// ===== 3. Front wave, back wave =====
+DEMOS.push({
+  id: "front-back", group: "Drivers and boxes", title: "Speaker cabinets",
+  more: ["#fb-d", "#fb-c"],
+  html: () => `<div class="controls">
+      <div class="ctl"><span class="lab">Setup</span><div class="btnrow"><button class="btn" data-fb="bare" aria-pressed="true">Bare driver</button><button class="btn" data-fb="wall" aria-pressed="false">Open baffle</button><button class="btn" data-fb="box" aria-pressed="false">In a box</button></div></div>
+      ${slider("fb-b", "Baffle width", .3, 3, .05, 1.2, "m")}
+      ${slider("fb-f", "Frequency", 1.477, 3, .005, 1.903, "loghz")}
+      ${animButton()}
+    </div>
+    <div class="readout">${stat("fb-d", "Back wave's extra distance")}${stat("fb-c", "Cancels below about")}${stat("fb-l", "Level vs. a box")}</div>
+    <div class="stage two"><div class="card"><h2>Top view</h2><div class="legend"><span><i class="sq" style="background:var(--pressure)"></i>Higher pressure</span><span><i class="sq" style="background:var(--low)"></i>Lower pressure</span></div><canvas id="fb-cv"></canvas></div>
+    <div class="card"><h2>Level in front of the speaker</h2><div class="legend"><span><i style="background:var(--accent)"></i>This setup</span><span><i style="background:var(--ink)"></i>In a box</span></div><canvas id="fb-plot"></canvas></div></div>`,
+  mode: "bare",
+  init() {
+    document.querySelectorAll("[data-fb]").forEach(b => b.onclick = () => { this.mode = b.dataset.fb; document.querySelectorAll("[data-fb]").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false")); this.cache = null; this.draw(); });
+    document.querySelectorAll("[data-fb]").forEach(x => x.setAttribute("aria-pressed", x.dataset.fb === this.mode ? "true" : "false"));
+    bindAnimButton(() => this.frame(animTime)); animStart(t => this.frame(tick(t)));
+  },
+  wb() { return this.mode === "bare" ? 0.13 : num("fb-b"); },
+  // Pressure at a point, complex, relative to the front source at 1 m
+  field(x, y, k, f) {
+    const r = Math.max(Math.hypot(x, y), 0.06), Wb = this.wb(), e = Wb / 2;
+    if (this.mode === "box") { return cscale(cexp(-k * r), 1 / r); }
+    const d1 = Math.hypot(x, y - e), d2 = Math.hypot(x, y + e);
+    const edge = cadd(cscale(cexp(-k * (e + d1)), 0.5 / (e + d1)), cscale(cexp(-k * (e + d2)), 0.5 / (e + d2)));
+    const direct = cscale(cexp(-k * r), 1 / r);
+    return x >= 0 ? csub(direct, edge) : csub(edge, direct);
+  },
+  onaxis(f) {
+    if (this.mode === "box") return 0;
+    const k = TAU * f / C, r = 2, p = this.field(r, 0, k, f), ref = 1 / r;
+    // above the point where the edge path is a half wavelength, real edges diffract less: smooth toward the direct sound
+    const D = this.wb() / 2 + Math.hypot(r, this.wb() / 2) - r, f1 = C / D;
+    const wgt = 1 / (1 + Math.pow(f / f1, 2));
+    const v = db(cabs(p) / ref);
+    return wgt * v;
+  },
+  draw() {
+    const f = logv("fb-f"), Wb = this.wb(), D = this.mode === "box" ? 0 : Wb / 2 + Math.hypot(2, Wb / 2) - 2;
+    $("fb-b").disabled = this.mode !== "wall";
+    setStat("fb-d", this.mode === "box" ? "Sealed in the box" : fmtLen(D) + " <small>(" + (D / FT).toFixed(1) + " ft)</small>");
+    setStat("fb-c", this.mode === "box" ? "No cancellation" : Math.round(C / (6 * D)) + " Hz");
+    const lv = this.onaxis(f); setStat("fb-l", (lv > -0.5 ? "" : "") + lv.toFixed(1) + " dB", lv < -6 ? "bad" : "");
+    const P = prep($("fb-plot")), fr = freqFrame(P, 20, 2000, -40, 10, "Level (dB)", [-40, -30, -20, -10, 0, 10], [20, 50, 100, 200, 500, 1000, 2000]);
+    fr.clip(); const fs = logSpace(20, 2000, 500);
+    curve(P.c, fr, [[20, 0], [2000, 0]], COL.ink, 2);
+    curve(P.c, fr, fs.map(q => [q, this.onaxis(q)]), COL.accent, 3);
+    dot(P.c, fr.X(f), fr.Y(lv), 6, COL.accent); P.c.restore();
+    if (this.mode !== "box") pill(P.c, "Front and back waves cancel", fr.X(30), fr.Y(clampv(this.onaxis(30), -36, 0)) - 22, COL.accent);
+    this.cache = null; this.frame(animTime);
+  },
+  frame(t) {
+    const G = prep($("fb-cv")), c = G.c, w = G.w, h = G.h, f = logv("fb-f"), k = TAU * f / C;
+    const Wm = 6, Hm = Wm * h / w, gw = 150, gh = Math.max(20, Math.round(gw * h / w));
+    const key = [f, this.mode, this.wb(), gw, gh].join("|");
+    if (!this.cache || this.cache.key !== key) {
+      const re = new Float32Array(gw * gh), im = new Float32Array(gw * gh);
+      for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+        const x = -Wm * 0.4 + (i + .5) / gw * Wm, y = Hm / 2 - (j + .5) / gh * Hm, p = this.field(x, y, k, f);
+        re[j * gw + i] = p[0]; im[j * gw + i] = p[1];
+      }
+      const cv = document.createElement("canvas"); cv.width = gw; cv.height = gh;
+      this.cache = { key, re, im, cv, img: cv.getContext("2d").createImageData(gw, gh) };
+    }
+    const { re, im, cv, img } = this.cache, wt = advance(this, visHz(f)), cs = Math.cos(wt), sn = Math.sin(wt), d = img.data;
+    const pr = [255, 122, 107], lo = [61, 90, 158];
+    for (let n = 0; n < gw * gh; n++) {
+      const v = Math.tanh((re[n] * cs - im[n] * sn) * 3), col = v > 0 ? pr : lo, a = Math.abs(v);
+      d[n * 4] = col[0] * a; d[n * 4 + 1] = col[1] * a; d[n * 4 + 2] = col[2] * a; d[n * 4 + 3] = 255;
+    }
+    cv.getContext("2d").putImageData(img, 0, 0);
+    c.imageSmoothingEnabled = true; c.drawImage(cv, 0, 0, w, h);
+    // the hardware, drawn to scale
+    const sx = w / Wm, X0 = Wm * 0.4 * sx, Y0 = h / 2;
+    if (this.mode === "box") { c.fillStyle = "#2a2a2a"; c.fillRect(X0 - 0.3 * sx, Y0 - 0.2 * sx, 0.3 * sx, 0.4 * sx); c.strokeStyle = COL.ink; c.lineWidth = 2; c.strokeRect(X0 - 0.3 * sx, Y0 - 0.2 * sx, 0.3 * sx, 0.4 * sx); }
+    else { const e = this.wb() / 2 * sx; c.fillStyle = COL.ink; c.fillRect(X0 - 3, Y0 - Math.max(e, 4), 6, Math.max(e, 4) * 2); }
+    c.fillStyle = COL.accent; c.beginPath(); c.arc(X0 + 2, Y0, 5, 0, TAU); c.fill();
+    pill(c, this.mode === "box" ? "Back wave trapped in the box" : this.mode === "wall" ? "Baffle between front and back" : "Nothing between front and back", 10, 18, COL.ink);
+    // scale bar: 1 m
+    c.strokeStyle = COL.ink; c.lineWidth = 2; c.beginPath(); c.moveTo(w - 16 - sx, h - 16); c.lineTo(w - 16, h - 16); c.stroke();
+    pill(c, "1 m", w - 16 - sx / 2, h - 34, COL.ink, "center");
+  }
+});
+
+// ===== 4. The box is an air spring =====
+DEMOS.push({
+  id: "air-spring", group: "Drivers and boxes", title: "The box is an air spring",
+  more: ["#as-q", "#as-a"],
+  html: () => `<div class="controls">
+      ${selectBox("as-d", "Driver", [["d3", "3 inch woofer"], ["d5", "5 inch woofer"], ["d8", "8 inch woofer"]], "d3")}
+      ${slider("as-v", "Box volume", -0.6, 2, .01, 0.176, "logL")}
+      ${animButton()}
+    </div>
+    <div class="readout">${stat("as-fc", "Box resonance")}${stat("as-f3", "−3 dB point")}${stat("as-q", "Q")}${stat("as-a", "Air spring vs. suspension")}</div>
+    <div class="stage two"><div class="card"><h2>Inside the box</h2><canvas id="as-cv"></canvas></div>
+    <div class="card"><h2>Bass response</h2><div class="legend"><span><i style="background:var(--accent)"></i>This box</span><span><i class="dash" style="color:#ffffff"></i>Very large box</span></div><canvas id="as-plot"></canvas></div></div>`,
+  init() { bindAnimButton(() => this.frame(animTime)); animStart(t => this.frame(tick(t))); },
+  draw() {
+    const d = DRV[$("as-d").value], vb = logv("as-v"), a = d.vas / vb, qtc = d.qts * Math.sqrt(1 + a);
+    const f3 = cornerOf(f => sealed(f, d, vb), 10, 2000);
+    setStat("as-f3", Math.round(f3) + " Hz"); setStat("as-a", (a < 10 ? a.toFixed(1) : Math.round(a)) + "× <small>as stiff</small>"); setStat("as-q", qtc.toFixed(2) + " <small>" + (qtc > 1 ? "boomy peak" : qtc > 0.8 ? "slight bump" : qtc >= 0.6 ? "flattest" : "gentle slope") + "</small>");
+    setStat("as-fc", Math.round(d.fs * Math.sqrt(1 + a)) + " Hz");
+    const P = prep($("as-plot")), fr = freqFrame(P, 20, 1000, -30, 6, "Level (dB)", [-30, -20, -10, 0], [20, 30, 50, 100, 200, 300, 500, 1000]);
+    fr.clip(); const fs = logSpace(20, 1000, 400);
+    curve(P.c, fr, fs.map(q => [q, db(cabs(sealed(q, d, 1e6).g))]), COL.ink, 2, [7, 6]);
+    curve(P.c, fr, fs.map(q => [q, db(cabs(sealed(q, d, vb).g))]), COL.accent, 3);
+    vline(P.c, fr, f3, COL.accent); P.c.restore();
+    pill(P.c, "3 dB down at " + Math.round(f3) + " Hz", fr.X(f3) + 8, fr.Y(-20), COL.accent);
+    this.frame(animTime);
+  },
+  frame(t) {
+    const G = prep($("as-cv")), c = G.c, d = DRV[$("as-d").value], vb = logv("as-v"), a = d.vas / vb;
+    const frac = (Math.log10(vb) + 0.6) / 2.6, bh = G.h * (0.3 + 0.55 * frac), bw = Math.min(G.w * 0.75, bh * 0.9 + 60);
+    const x1 = G.w / 2 + bw / 2, x0 = x1 - bw, y0 = G.h / 2 - bh / 2;
+    c.fillStyle = "#161616"; c.fillRect(x0, y0, bw, bh); c.strokeStyle = COL.ink; c.lineWidth = 3; c.strokeRect(x0, y0, bw, bh);
+    const R = Math.min(bh * 0.32, 70), off = 7 * Math.sin(advance(this, visHz(d.fs * Math.sqrt(1 + a))));
+    // spring from the back wall to the cone
+    const sx0 = x0 + 6, sx1 = x1 - R * 0.75 - 10 + off, turns = 9, amp = 10 + 16 * Math.min(1, Math.log10(1 + a) / 1.3);
+    c.strokeStyle = COL.velocity; c.lineWidth = 1.5 + 3.5 * Math.min(1, Math.log10(1 + a) / 1.3); c.beginPath(); c.moveTo(sx0, G.h / 2);
+    for (let i = 1; i <= turns * 2; i++) c.lineTo(sx0 + (sx1 - sx0) * i / (turns * 2), G.h / 2 + (i % 2 ? -amp : amp));
+    c.lineTo(sx1, G.h / 2); c.stroke();
+    c.fillStyle = COL.bg; c.fillRect(x1 - 3, G.h / 2 - R * 1.1, 6, R * 2.2);
+    driverSide(c, x1, G.h / 2, R, off);
+    pill(c, "Air spring " + (a < 10 ? a.toFixed(1) : Math.round(a)) + "× as stiff as the suspension", G.w / 2, Math.max(18, y0 - 18), COL.velocity, "center");
+  }
+});
+
+// ===== 5. Pick two =====
+const IRON_K = 2.6e-6; // efficiency = K × f3³ × Vb (m³); a rule-of-thumb constant for typical designs
+const sensFrom = (vbL, f3) => 112 + 10 * Math.log10(IRON_K * f3 * f3 * f3 * vbL / 1000);
+const PRESETS = [
+  { name: "3 inch desktop monitor", vb: 1.5, f3: 60 },
+  { name: "8 inch studio monitor", vb: 35, f3: 38 },
+  { name: "12 inch PA speaker", vb: 60, f3: 55 },
+  { name: "15 inch subwoofer", vb: 120, f3: 28 }
+];
+DEMOS.push({
+  id: "pick-two", group: "Drivers and boxes", title: "Hofmann’s Iron Law",
+  more: ["#pt-w"],
+  html: () => `<div class="controls">
+      ${selectBox("pt-lock", "Solve for", [["sens", "Sensitivity"], ["vb", "Box volume"], ["f3", "Low-frequency cutoff"]], "sens")}
+      ${slider("pt-v", "Box volume", -0.3, 2.3, .01, 0.176, "logL")}
+      ${slider("pt-f", "Low-frequency cutoff (−3 dB)", 1.301, 2.301, .005, 1.778, "loghz")}
+      ${slider("pt-s", "Sensitivity (1 W, 1 m)", 70, 100, .5, 81, "db")}
+    </div>
+    <div class="readout">${stat("pt-vo", "Box volume")}${stat("pt-fo", "Low-frequency cutoff (−3 dB)")}${stat("pt-so", "Sensitivity (1 W, 1 m)")}${stat("pt-w", "Power for 100 dB at 1 m")}</div>
+    <div class="stage two"><div class="card"><h2>The trade-off</h2><canvas id="pt-tri"></canvas></div>
+    <div class="card"><h2>Typical speakers</h2><canvas id="pt-bars"></canvas></div></div>`,
+  solve() {
+    const lock = $("pt-lock").value; let vb = logv("pt-v"), f3 = logv("pt-f"), s = num("pt-s");
+    const eta = Math.pow(10, (s - 112) / 10);
+    if (lock === "sens") s = sensFrom(vb, f3);
+    else if (lock === "vb") vb = eta / (IRON_K * f3 * f3 * f3) * 1000;
+    else f3 = Math.cbrt(eta / (IRON_K * vb / 1000));
+    return { vb, f3, s, lock };
+  },
+  init() {
+    const cv = $("pt-tri"); cv.style.cursor = "grab"; cv.style.touchAction = "none";
+    // drag the green dot: find the box volume and cutoff (on the Iron Law) whose dot lands nearest the pointer
+    const pick = e => {
+      if (!this.place) return;
+      const rc = cv.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top;
+      let best = null;
+      const test = (lv, lf) => {
+        lv = clampv(lv, -0.3, 2.3); lf = clampv(lf, 1.301, 2.301);
+        const vb = Math.pow(10, lv), f3 = Math.pow(10, lf), sn = sensFrom(vb, f3);
+        if (sn < 70 || sn > 100) return;
+        const q = this.place(vb, f3, sn), d = (q[0] - x) * (q[0] - x) + (q[1] - y) * (q[1] - y);
+        if (!best || d < best.d) best = { d, lv, lf, sn };
+      };
+      for (let i = 0; i <= 60; i++) for (let j = 0; j <= 60; j++) test(-0.3 + 2.6 * i / 60, 1.301 + j / 60);
+      if (!best) return;
+      const cv0 = best.lv, cf0 = best.lf;
+      for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) test(cv0 + i * 0.0045, cf0 + j * 0.0018);
+      $("pt-v").value = best.lv; $("pt-f").value = best.lf; $("pt-s").value = clampv(best.sn, 70, 100);
+      syncOutputs($("main")); this.draw();
+    };
+    let dragging = false;
+    cv.addEventListener("pointerdown", e => { dragging = true; try { cv.setPointerCapture(e.pointerId); } catch (err) {} cv.style.cursor = "grabbing"; pick(e); });
+    cv.addEventListener("pointermove", e => { if (dragging) pick(e); });
+    const end = () => { dragging = false; cv.style.cursor = "grab"; };
+    cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+  },
+  scores(vb, f3, s) { return [1 - clampv((Math.log10(vb) + 0.3) / 2.6, 0, 1), 1 - clampv((Math.log10(f3) - 1.301) / 1, 0, 1), clampv((s - 70) / 30, 0, 1)]; },
+  draw() {
+    const r = this.solve();
+    ["pt-v", "pt-f", "pt-s"].forEach(id => { $(id).disabled = false; $(id).closest(".ctl").style.opacity = 1; });
+    const lockId = { sens: "pt-s", vb: "pt-v", f3: "pt-f" }[r.lock]; $(lockId).disabled = true; $(lockId).closest(".ctl").style.opacity = .55;
+    if (r.lock === "sens") $("pt-s").value = clampv(r.s, 70, 100); else if (r.lock === "vb") $("pt-v").value = clampv(Math.log10(r.vb), -0.3, 2.3); else $("pt-f").value = clampv(Math.log10(r.f3), 1.301, 2.301);
+    syncOutputs($("main"));
+    setStat("pt-vo", (r.vb < 10 ? r.vb.toFixed(1) : Math.round(r.vb)) + " L <small>(" + (r.vb * 0.0353).toFixed(r.vb < 3 ? 2 : 1) + " cu ft)</small>");
+    setStat("pt-fo", Math.round(r.f3) + " Hz"); setStat("pt-so", r.s.toFixed(1) + " dB");
+    const wts = Math.pow(10, (100 - r.s) / 10); setStat("pt-w", fmtW(wts), wts > 200 ? "bad" : "");
+    // triangle
+    const G = prep($("pt-tri")), c = G.c, cxm = G.w / 2, side = Math.min(G.w - 170, (G.h - 100) / 0.866), top = (G.h - side * 0.866) / 2 - 6;
+    const P = [[cxm, top], [cxm - side / 2, top + side * 0.866], [cxm + side / 2, top + side * 0.866]]; // small, deep, loud
+    c.fillStyle = "#151515"; c.strokeStyle = COL.line; c.lineWidth = 2; c.beginPath(); c.moveTo(...P[0]); c.lineTo(...P[1]); c.lineTo(...P[2]); c.closePath(); c.fill(); c.stroke();
+    const place = (vb, f3, s) => { const w = this.scores(vb, f3, s).map(v => Math.pow(v, 1.6) + 0.04), t = w[0] + w[1] + w[2]; return [(w[0] * P[0][0] + w[1] * P[1][0] + w[2] * P[2][0]) / t, (w[0] * P[0][1] + w[1] * P[1][1] + w[2] * P[2][1]) / t]; };
+    PRESETS.forEach((p, i) => { const q = place(p.vb, p.f3, sensFrom(p.vb, p.f3)); dot(c, q[0], q[1], 6, "#777"); c.fillStyle = COL.muted; c.textAlign = i % 2 ? "left" : "right"; c.fillText(p.name, q[0] + (i % 2 ? 12 : -12), q[1]); });
+    const q = place(r.vb, r.f3, r.s); this.place = place; dot(c, q[0], q[1], 10, COL.accent);
+    pill(c, "Small box", P[0][0], P[0][1] - 18, COL.ink, "center");
+    pill(c, "Deep bass", P[1][0], P[1][1] + 20, COL.ink, "center");
+    pill(c, "Efficient", P[2][0], P[2][1] + 20, COL.ink, "center");
+    // bars
+    const B = prep($("pt-bars")), b = B.c, rows = [{ name: "This design", vb: r.vb, f3: r.f3, s: r.s, me: true }].concat(PRESETS.map(p => ({ ...p, s: sensFrom(p.vb, p.f3) })));
+    const cols = ["Small box", "Deep bass", "Efficient"], lw = Math.min(190, B.w * 0.34), cw = (B.w - lw - 20) / 3, rh = Math.min(64, (B.h - 40) / rows.length);
+    b.fillStyle = COL.muted; b.textAlign = "left"; cols.forEach((t, i) => b.fillText(t, lw + i * cw + 4, 16));
+    rows.forEach((row, j) => {
+      const y = 40 + j * rh, sc = this.scores(row.vb, row.f3, row.s);
+      b.fillStyle = row.me ? COL.accent : COL.ink; b.font = row.me ? FONTB : FONT; b.textAlign = "left"; b.fillText(row.name, 4, y + rh * 0.35); b.font = FONT;
+      sc.forEach((v, i) => { const x = lw + i * cw + 4, bw = (cw - 16) * Math.max(v, 0.02); b.fillStyle = "#222"; b.fillRect(x, y + rh * 0.2, cw - 16, rh * 0.32); b.fillStyle = row.me ? COL.accent : "#8a8a8a"; b.fillRect(x, y + rh * 0.2, bw, rh * 0.32); });
+      b.fillStyle = COL.muted; b.fillText((row.vb < 10 ? row.vb.toFixed(1) : Math.round(row.vb)) + " L · " + Math.round(row.f3) + " Hz · " + row.s.toFixed(0) + " dB", lw + 4, y + rh * 0.75);
+    });
+  }
+});
+
+// ===== 6. The port's note =====
+const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+function noteName(f) { const n = Math.round(12 * Math.log2(f / 440) + 69); const cents = Math.round(100 * (12 * Math.log2(f / 440) + 69 - n)); return NOTES[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1) + (Math.abs(cents) > 4 ? " <small>" + (cents > 0 ? "+" : "") + cents + " cents</small>" : ""); }
+// Cutaway of a box seen from the side with a front port along the bottom. Returns geometry used by callers.
+function portedBox(c, G, vbL, dia, lenM, plug, opts) {
+  opts = opts || {};
+  const side = Math.cbrt(vbL / 1000), maxPx = Math.min(G.h * 0.62, G.w * 0.42), sx = opts.fixed ? maxPx * 0.9 / side : Math.min(maxPx / Math.cbrt(4 / 1000), G.h * 0.78 / side);
+  const bw = side * sx, bh = side * sx, x1 = G.w * (opts.right || 0.62) + bw / 2, x0 = x1 - bw, y0 = G.h / 2 - bh / 2;
+  c.fillStyle = "#161616"; c.fillRect(x0, y0, bw, bh);
+  // air dots inside, squeezed by the plug position
+  const sq = plug / 12;
+  for (let j = 0; j < 7; j++) for (let i = 0; i < 9; i++) { const u = (i + .5) / 9; dot(c, x0 + 6 + u * (bw - 12) * (1 - 0.18 * sq * u), y0 + 8 + (j + .5) / 7 * (bh * 0.72 - 10), 1.8, "rgba(76,201,240,.7)"); }
+  c.strokeStyle = COL.ink; c.lineWidth = 3; c.strokeRect(x0, y0, bw, bh);
+  // port tube, entering at the front (right side) near the bottom
+  const pd = Math.max(dia * sx, 6), pl = lenM * sx, py = y0 + bh - pd / 2 - 8, inside = Math.min(pl, bw - 10), out = Math.min(pl - inside, Math.max(x0 - 24, 0));
+  c.fillStyle = COL.bg; c.fillRect(x1 - inside - 1, py - pd / 2, inside + 4, pd);
+  c.strokeStyle = COL.port; c.lineWidth = 2; c.beginPath(); c.moveTo(x1 + 2, py - pd / 2); c.lineTo(x1 - inside, py - pd / 2); c.moveTo(x1 + 2, py + pd / 2); c.lineTo(x1 - inside, py + pd / 2); c.stroke();
+  if (out > 1) { c.setLineDash([5, 4]); c.beginPath(); c.moveTo(x1 - inside, py - pd / 2); c.lineTo(x1 - inside - out, py - pd / 2); c.moveTo(x1 - inside, py + pd / 2); c.lineTo(x1 - inside - out, py + pd / 2); c.stroke(); c.setLineDash([]); }
+  if (opts.flare) { c.beginPath(); c.moveTo(x1 - 14, py - pd / 2); c.quadraticCurveTo(x1, py - pd / 2, x1 + 4, py - pd / 2 - 9); c.moveTo(x1 - 14, py + pd / 2); c.quadraticCurveTo(x1, py + pd / 2, x1 + 4, py + pd / 2 + 9); c.stroke(); }
+  // the plug of air in the port
+  const plen = Math.min(pl, bw + out) * 0.55, pmid = x1 - Math.min(pl, bw - 10) / 2;
+  c.fillStyle = "rgba(255,179,71,.85)"; c.fillRect(pmid - plen / 2 + plug, py - pd / 2 + 2, plen, pd - 4);
+  // woofer on the front, upper part
+  const R = Math.min(bh * 0.3, 60); c.fillStyle = COL.bg; c.fillRect(x1 - 3, y0 + bh * 0.32 - R * 1.1, 6, R * 2.2);
+  driverSide(c, x1, y0 + bh * 0.32, R, -plug * 0.25);
+  // 10 cm scale bar
+  const sb = 0.1 * sx, by = G.h - 18; c.strokeStyle = COL.ink; c.lineWidth = 2; c.beginPath(); c.moveTo(G.w - 16 - sb, by); c.lineTo(G.w - 16, by); c.moveTo(G.w - 16 - sb, by - 5); c.lineTo(G.w - 16 - sb, by + 5); c.moveTo(G.w - 16, by - 5); c.lineTo(G.w - 16, by + 5); c.stroke();
+  pill(c, "10 cm (3.9 in)", G.w - 16 - sb / 2, by - 20, COL.ink, "center");
+  return { x0, x1, y0, bw, bh, py, pd, out, sx };
+}
+DEMOS.push({
+  id: "port-note", group: "Ports", title: "Port tuning",
+  more: ["#pn-n"],
+  html: () => `<div class="controls">
+      ${slider("pn-v", "Box volume", -0.52, 1.78, .01, 0.176, "logL")}
+      ${slider("pn-d", "Port diameter", 1, 8, .1, 2, "cm")}
+      ${slider("pn-l", "Port length", 1, 40, .5, 15, "cm")}
+      <div class="ctl"><span class="lab">Listen</span><div class="btnrow"><button class="btn" id="pn-play" aria-pressed="false">Play</button><button class="btn" id="pn-stop">Stop</button></div></div>
+      ${animButton()}
+    </div>
+    <div class="readout">${stat("pn-fb", "Port tuning")}${stat("pn-n", "Nearest note")}${stat("pn-fit", "Port fit")}</div>
+    <div class="stage"><div class="card"><h2>Cutaway, side view</h2><div class="legend"><span><i class="sq" style="background:var(--port)"></i>Port air (mass)</span><span><i class="sq" style="background:var(--velocity)"></i>Box air (spring)</span></div><canvas id="pn-cv"></canvas></div></div>`,
+  init() {
+    $("pn-play").onclick = () => { if (playTones([[this.fb(), 1]], 0.22)) { $("pn-play").setAttribute("aria-pressed", "true"); $("pn-play").setAttribute("data-playing", "1"); } };
+    $("pn-stop").onclick = () => audioStop();
+    bindAnimButton(() => this.frame(animTime)); animStart(t => this.frame(tick(t)));
+  },
+  fb() { return portTune(num("pn-l") / 100, logv("pn-v"), num("pn-d") / 100); },
+  draw() {
+    const fb = this.fb(), side = Math.cbrt(logv("pn-v") / 1000), L = num("pn-l") / 100;
+    setStat("pn-fb", Math.round(fb) + " Hz"); setStat("pn-n", noteName(fb));
+    setStat("pn-fit", L <= side * 0.85 ? "Fits inside" : L <= side * 2.5 ? "Needs folding" : "Longer than the box", L > side * 2.5 ? "bad" : "");
+    if ($("pn-play").getAttribute("data-playing") && audio.nodes[0]) audio.nodes[0].frequency.setTargetAtTime(fb, audio.ctx.currentTime, 0.03);
+    this.frame(animTime);
+  },
+  frame(t) {
+    const G = prep($("pn-cv")), c = G.c, plug = 10 * Math.sin(advance(this, visHz(this.fb())));
+    const g = portedBox(c, G, logv("pn-v"), num("pn-d") / 100, num("pn-l") / 100, plug, { right: 0.55 });
+    pill(c, "Moves as one mass", g.x1, g.py + g.pd / 2 + 26, COL.port, "center");
+    if (g.out > 1) pill(c, "Would need folding", g.x0 - 4, g.py - g.pd / 2 - 22, COL.muted, "right");
+    pill(c, "Compresses and expands", g.x0 + g.bw / 2, g.y0 - 18, COL.velocity, "center");
+  }
+});
+
+// ===== 7. Sealed vs ported =====
+const D3 = DRV.d3;
+DEMOS.push({
+  id: "sealed-ported", group: "Ports", title: "Sealed vs ported",
+  more: ["#sp-v", "#sp-l", "#sp-xt"],
+  html: () => `<div class="controls">
+      <div class="ctl"><span class="lab">Vent</span><div class="btnrow"><button class="btn" data-sv="port" aria-pressed="true">Port</button><button class="btn" data-sv="pr" aria-pressed="false">Passive radiator</button></div></div>
+      ${slider("sp-fb", "Tuning", 35, 100, 1, 54, "hz")}
+      ${slider("sp-v", "Box volume", -0.22, 0.7, .01, 0.176, "logL")}
+      ${slider("sp-l", "Midrange level at 1 m", 70, 100, 1, 80, "db")}
+      ${toggles("Show", [["sp-sc", "Cone", true], ["sp-sp", "Port or radiator", true], ["sp-ss", "Sealed box", true]])}
+      ${toggles("Protection", [["sp-hp", "Low-cut filter", false]])}
+    </div>
+    <div class="readout">${stat("sp-f3s", "Sealed −3 dB point")}${stat("sp-f3p", "Ported −3 dB point")}${stat("sp-xt", "Excursion at the tuning")}${stat("sp-xb", "Excursion an octave lower")}</div>
+    <div class="stage two"><div class="card"><h2>Bass response</h2><div class="legend"><span><i style="background:var(--accent)"></i><b id="sp-lt" style="font-weight:inherit">Ported (total)</b></span><span><i style="background:var(--ink)"></i>Cone</span><span><i style="background:var(--port)"></i><b id="sp-lp" style="font-weight:inherit">Port</b></span><span><i class="dash" style="color:#9a9a9a"></i>Sealed</span></div><canvas id="sp-plot"></canvas></div>
+    <div class="card"><h2>Cone excursion</h2><div class="legend"><span><i style="background:var(--accent)"></i><b id="sp-lx" style="font-weight:inherit">Ported</b></span><span><i class="dash" style="color:#9a9a9a"></i>Sealed</span><span><i class="dash" style="color:var(--pressure)"></i>Travel limit</span></div><canvas id="sp-x"></canvas></div></div>`,
+  vent: "port",
+  init() {
+    ["sp-sc", "sp-sp", "sp-ss", "sp-hp"].forEach(id => $(id).onclick = () => { $(id).setAttribute("aria-pressed", on(id) ? "false" : "true"); this.draw(); });
+    document.querySelectorAll("[data-sv]").forEach(b => b.onclick = () => { this.vent = b.dataset.sv; document.querySelectorAll("[data-sv]").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false")); this.draw(); });
+    document.querySelectorAll("[data-sv]").forEach(x => x.setAttribute("aria-pressed", x.dataset.sv === this.vent ? "true" : "false"));
+  },
+  hp(f) { if (!on("sp-hp")) return 1; const fc = num("sp-fb") * 0.8; return 1 / Math.sqrt(1 + Math.pow(fc / f, 4)); },
+  draw() {
+    const fb = num("sp-fb"), vb = logv("sp-v"), L = num("sp-l"), fs = logSpace(20, 1000, 500);
+    const pr = this.vent === "pr", V = f => pr ? passive(f, D3, vb, fb) : vented(f, D3, vb, fb), S = f => sealed(f, D3, vb);
+    const nm = pr ? "Passive radiator" : "Ported", part = pr ? "Radiator" : "Port", fp = fb * PR_RATIO;
+    $("sp-lt").textContent = nm + " (total)"; $("sp-lp").textContent = part; $("sp-lx").textContent = nm;
+    $("sp-f3p").previousElementSibling.textContent = nm + " −3 dB point";
+    $("sp-xt").previousElementSibling.textContent = "Excursion at the tuning";
+    const hp = f => this.hp(f);
+    const f3s = cornerOf(S, 15, 1000), f3p = cornerOf(f => { const r = V(f); return { g: cscale(r.g, hp(f)) }; }, 15, 1000);
+    setStat("sp-f3s", Math.round(f3s) + " Hz"); setStat("sp-f3p", Math.round(f3p) + " Hz", f3p < f3s ? "good" : "");
+    const xv = f => travelFor(f, L, D3.sd, true) * cabs(V(f).cone) * hp(f), xs = f => travelFor(f, L, D3.sd, true) * cabs(S(f).cone);
+    const xt = xv(fb), xb = xv(fb / 2);
+    setStat("sp-xt", fmtMM(xt), xt > D3.xmax ? "bad" : "good"); setStat("sp-xb", fmtMM(xb), xb > D3.xmax ? "bad" : "");
+    const P = prep($("sp-plot")), fr = freqFrame(P, 20, 1000, -36, 6, "Level (dB)", [-30, -20, -10, 0], [20, 30, 50, 100, 200, 300, 500, 1000]);
+    fr.clip();
+    if (on("sp-ss")) curve(P.c, fr, fs.map(f => [f, db(cabs(S(f).g))]), "#9a9a9a", 2, [7, 6]);
+    if (on("sp-sc")) curve(P.c, fr, fs.map(f => [f, db(cabs(V(f).cone) * hp(f))]), COL.ink, 2);
+    if (on("sp-sp")) curve(P.c, fr, fs.map(f => [f, db(cabs(V(f).port) * hp(f))]), COL.port, 2);
+    curve(P.c, fr, fs.map(f => [f, db(cabs(V(f).g) * hp(f))]), COL.accent, 3.2);
+    vline(P.c, fr, fb, COL.port); P.c.restore();
+    pill(P.c, "Tuning " + fb + " Hz", fr.X(fb) + 6, fr.T + 14, COL.port);
+    if (pr) { vline(P.c, fr, fp, COL.pressure, [3, 4]); pill(P.c, "Radiator resonance", fr.X(fp) - 6, fr.T + 40, COL.pressure, "right"); }
+    if (on("sp-sc")) pill(P.c, "Cone moves least here", fr.X(fb), fr.Y(Math.max(db(cabs(V(fb).cone)) - 9, -33)), COL.ink, "center");
+    const X = prep($("sp-x")), xr = freqFrame(X, 20, 1000, 0, 10, "Excursion (mm, one way)", [0, 2, 4, 6, 8, 10], [20, 30, 50, 100, 200, 300, 500, 1000], v => String(v));
+    xr.clip();
+    hline(X.c, xr, D3.xmax * 1000, COL.pressure, [7, 6], 2);
+    if (on("sp-ss")) curve(X.c, xr, fs.map(f => [f, Math.min(xs(f) * 1000, 12)]), "#9a9a9a", 2, [7, 6]);
+    curve(X.c, xr, fs.map(f => [f, Math.min(xv(f) * 1000, 12)]), COL.accent, 3.2);
+    vline(X.c, xr, fb, COL.port); X.c.restore();
+    pill(X.c, "Limit ±" + (D3.xmax * 1000) + " mm", X.w - xr.R - 4, xr.Y(D3.xmax * 1000) - 16, COL.pressure, "right");
+    if (xv(25) > D3.xmax) pill(X.c, on("sp-hp") ? "Low-cut filter on" : "Excursion rises below the tuning", xr.X(22), xr.Y(9), on("sp-hp") ? COL.accent : COL.warn);
+  }
+});
+
+// ===== 8. Port noise =====
+const PN = { vb: 1.5, fb: 70 };
+DEMOS.push({
+  id: "port-noise", group: "Ports", title: "Port noise",
+  more: ["#pz-len", "#pz-fit"],
+  html: () => `<div class="controls">
+      ${slider("pz-l", "Midrange level at 1 m", 70, 100, 1, 80, "db")}
+      ${slider("pz-d", "Port diameter", 1, 5, .1, 1.8, "cm")}
+      ${toggles("Port ends", [["pz-fl", "Flared", false]])}
+      ${animButton()}
+    </div>
+    <div class="readout">${stat("pz-len", "Port length needed")}${stat("pz-fit", "In a 1.5 L box")}${stat("pz-v", "Peak air speed")}${stat("pz-st", "Port noise")}</div>
+    <div class="stage two"><div class="card"><h2>Cutaway, side view</h2><canvas id="pz-cv"></canvas></div>
+    <div class="card"><h2>Air speed in the port</h2><div class="legend"><span><i style="background:var(--port)"></i>Air speed</span><span><i class="dash" style="color:var(--pressure)"></i>Noise threshold (approx.)</span></div><canvas id="pz-plot"></canvas></div></div>`,
+  init() { $("pz-fl").onclick = () => { $("pz-fl").setAttribute("aria-pressed", on("pz-fl") ? "false" : "true"); this.draw(); }; bindAnimButton(() => this.frame(animTime)); animStart(t => this.frame(tick(t))); },
+  limit() { return on("pz-fl") ? 25 : 17; },
+  speed(f) { const dia = num("pz-d") / 100, Sp = Math.PI * dia * dia / 4, pp = splToPa(num("pz-l")) * cabs(vented(f, D3, PN.vb, PN.fb).port); return 2 * Math.SQRT2 * pp * TAU / (RHO * TAU * f) / Sp; }, // full space: twice the half-space value
+  draw() {
+    const dia = num("pz-d") / 100, len = portLength(PN.fb, PN.vb, dia), side = Math.cbrt(PN.vb / 1000), fs = logSpace(20, 300, 300);
+    let vmax = 0, fmax = PN.fb; fs.forEach(f => { const v = this.speed(f); if (v > vmax) { vmax = v; fmax = f; } });
+    this.vmax = vmax;
+    setStat("pz-len", fmtLen(Math.max(len, 0)) + " <small>(" + (Math.max(len, 0) / IN).toFixed(1) + " in)</small>");
+    setStat("pz-fit", len <= side * 0.85 ? "Fits straight" : len <= side * 2.5 ? "Needs folding" : "Too long to fit", len > side * 2.5 ? "bad" : len > side * 0.85 ? "" : "good");
+    setStat("pz-v", vmax.toFixed(1) + " m/s", vmax > this.limit() ? "bad" : "good");
+    setStat("pz-st", vmax > this.limit() * 1.4 ? "Loud chuffing" : vmax > this.limit() ? "Some chuffing" : "Quiet", vmax > this.limit() ? "bad" : "good");
+    const P = prep($("pz-plot")), top = Math.max(40, Math.ceil(vmax / 10) * 10 + 10), tk = []; for (let v = 0; v <= top; v += top > 60 ? 20 : 10) tk.push(v);
+    const fr = freqFrame(P, 20, 300, 0, top, "Air speed (m/s)", tk, [20, 30, 50, 100, 200, 300], v => String(v));
+    fr.clip(); hline(P.c, fr, this.limit(), COL.pressure, [7, 6], 2);
+    curve(P.c, fr, fs.map(f => [f, this.speed(f)]), COL.port, 3.2); dot(P.c, fr.X(fmax), fr.Y(vmax), 6, COL.port); P.c.restore();
+    pill(P.c, "Noise above about " + this.limit() + " m/s (" + (on("pz-fl") ? "flared" : "straight") + ")", P.w - fr.R - 4, fr.Y(this.limit()) - 16, COL.pressure, "right");
+    this.frame(animTime);
+  },
+  frame(t) {
+    const G = prep($("pz-cv")), c = G.c, dia = num("pz-d") / 100, len = Math.max(portLength(PN.fb, PN.vb, dia), 0.01), pph = advance(this, visHz(PN.fb)), plug = 8 * Math.sin(pph);
+    const g = portedBox(c, G, PN.vb, dia, len, plug, { flare: on("pz-fl"), fixed: true, right: 0.58 });
+    const v = this.vmax || 0, lim = this.limit(), n = Math.min(14, 3 + Math.round(v / 3));
+    // air streaks leaving and entering the port mouth
+    for (let i = 0; i < n; i++) {
+      const ph = (t * (0.3 + v / 30) + i / n) % 1, dir = Math.cos(pph) >= 0 ? 1 : -1, x = g.x1 + 6 + ph * 70, y = g.py + (i % 3 - 1) * g.pd * 0.25;
+      c.strokeStyle = "rgba(255,179,71," + (0.9 - ph * 0.8) + ")"; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 12 * dir, y); c.stroke();
+    }
+    if (v > lim) { const k = Math.min(1, (v - lim) / lim); c.strokeStyle = "rgba(255,122,107," + (0.5 + 0.5 * k) + ")"; c.lineWidth = 2;
+      for (let i = 0; i < 4 + 6 * k; i++) { const a = t * 6 + i * 1.7, rx = g.x1 + 18 + (i * 13) % 50, ry = g.py + Math.sin(a) * g.pd * 0.8; c.beginPath(); c.arc(rx, ry, 4 + (i % 3) * 2, a, a + 4); c.stroke(); }
+      pill(c, "Chuffing", g.x1 + 12, g.py + g.pd + 28, COL.warn); }
+    if (g.out > 1) pill(c, "Port longer than the box", g.x0 - 4, g.py + 32, COL.muted, "right");
+  }
+});
+
+// ===== 9. The cost of a bass boost =====
+const BB = { vb: 1.5, fb: 54, sens: 82, amp: 25 };
+DEMOS.push({
+  id: "bass-boost", group: "DSP and specs", title: "DSP",
+  more: ["#bb-l", "#bb-p"],
+  html: () => `<div class="controls">
+      ${slider("bb-g", "Bass boost", 0, 12, .5, 6, "dbs")}
+      ${slider("bb-f", "Boost below", 40, 150, 1, 55, "hz")}
+      ${slider("bb-l", "Midrange level at 1 m", 70, 100, 1, 80, "db")}
+      ${toggles("Protection", [["bb-hp", "Low-cut filter", false], ["bb-lim", "Limiter", false]])}
+    </div>
+    <div class="readout">${stat("bb-f3", "−3 dB point")}${stat("bb-x", "Peak excursion")}${stat("bb-p", "Peak amp power")}${stat("bb-ge", "Boost applied")}</div>
+    <div class="stage two"><div class="card"><h2>Bass response</h2><div class="legend"><span><i style="background:var(--accent)"></i>With the boost</span><span><i class="dash" style="color:#ffffff"></i>No boost</span></div><canvas id="bb-plot"></canvas></div>
+    <div class="col"><div class="card"><h2>Cone excursion</h2><canvas id="bb-xc"></canvas></div><div class="card more"><h2>Amplifier power</h2><canvas id="bb-pw"></canvas></div></div></div>`,
+  init() { ["bb-hp", "bb-lim"].forEach(id => $(id).onclick = () => { $(id).setAttribute("aria-pressed", on(id) ? "false" : "true"); this.draw(); }); },
+  eq(f, g) { const f0 = num("bb-f"); return Math.pow(10, g / (1 * Math.sqrt(1 + Math.pow(f / f0, 4))) / 20); },
+  hp(f) { return on("bb-hp") ? 1 / Math.sqrt(1 + Math.pow(BB.fb * 0.8 / f, 4)) : 1; },
+  calc(g) {
+    const L = num("bb-l"), fs = logSpace(20, 1000, 400), p0 = Math.pow(10, (L - BB.sens) / 10);
+    const rows = fs.map(f => { const v = vented(f, D3, BB.vb, BB.fb), e = this.eq(f, g) * this.hp(f); return { f, r: db(cabs(v.g) * e), x: travelFor(f, L, D3.sd, true) * cabs(v.cone) * e, p: p0 * e * e }; });
+    return { rows, xmax: Math.max(...rows.map(r => r.x)), pmax: Math.max(...rows.map(r => r.p)) };
+  },
+  draw() {
+    const gset = num("bb-g"); let g = gset, res = this.calc(g);
+    if (on("bb-lim")) { while (g > 0 && (res.xmax > D3.xmax || res.pmax > BB.amp)) { g = Math.max(0, g - 0.5); res = this.calc(g); } }
+    const base = this.calc(0), over = res.xmax > D3.xmax || res.pmax > BB.amp;
+    const f3 = (() => { for (let i = res.rows.length - 1; i >= 0; i--) if (res.rows[i].r < -3) return res.rows[Math.min(i + 1, res.rows.length - 1)].f; return 20; })();
+    setStat("bb-f3", Math.round(f3) + " Hz");
+    setStat("bb-x", Math.round(res.xmax / D3.xmax * 100) + "% <small>of its limit</small>", res.xmax > D3.xmax ? "bad" : "good");
+    setStat("bb-p", fmtW(res.pmax) + " <small>of " + BB.amp + " W</small>", res.pmax > BB.amp ? "bad" : "good");
+    if (on("bb-lim") && over) setStat("bb-ge", "0 dB <small>over the limit even with no boost</small>", "bad");
+    else setStat("bb-ge", (g > 0 ? "+" : "") + g.toFixed(1) + " dB" + (on("bb-lim") && g < gset ? " <small>reduced by the limiter</small>" : ""));
+    const P = prep($("bb-plot")), fr = freqFrame(P, 20, 1000, -30, 12, "Level (dB)", [-30, -20, -10, 0, 10], [20, 30, 50, 100, 200, 300, 500, 1000]);
+    fr.clip(); curve(P.c, fr, base.rows.map(r => [r.f, r.r]), COL.ink, 2, [7, 6]); curve(P.c, fr, res.rows.map(r => [r.f, r.r]), COL.accent, 3.2); P.c.restore();
+    if (over) pill(P.c, "Over the limit", fr.L + 8, fr.T + 14, COL.warn);
+    const X = prep($("bb-xc")), top = Math.max(8, Math.ceil(res.xmax * 1000 / 2) * 2 + 2), xt = []; for (let v = 0; v <= top; v += top > 16 ? 4 : 2) xt.push(v);
+    const xr = freqFrame(X, 20, 1000, 0, top, "mm", xt, [20, 50, 100, 200, 500, 1000], v => String(v));
+    xr.clip(); hline(X.c, xr, D3.xmax * 1000, COL.pressure, [7, 6], 2); curve(X.c, xr, res.rows.map(r => [r.f, r.x * 1000]), COL.accent, 3); X.c.restore();
+    pill(X.c, "Limit", X.w - xr.R - 4, xr.Y(D3.xmax * 1000) - 14, COL.pressure, "right");
+    const W = prep($("bb-pw")), ptop = Math.max(40, Math.ceil(res.pmax / 20) * 20 + 10), pt = []; for (let v = 0; v <= ptop; v += ptop > 100 ? 50 : 10) pt.push(v);
+    const pr = freqFrame(W, 20, 1000, 0, ptop, "W", pt, [20, 50, 100, 200, 500, 1000], v => String(v));
+    pr.clip(); hline(W.c, pr, BB.amp, COL.pressure, [7, 6], 2); curve(W.c, pr, res.rows.map(r => [r.f, r.p]), COL.accent, 3); W.c.restore();
+    pill(W.c, "Amp limit", W.w - pr.R - 4, pr.Y(BB.amp) - 14, COL.pressure, "right");
+  }
+});
+
+// ===== 11. Reading a response spec =====
+const SPECSPK = { s3: { name: "3 inch desktop monitor", d: DRV.d3, vb: 1.5, fb: 60 }, s5: { name: "5 inch studio monitor", d: DRV.d5, vb: 8, fb: 52 }, s8: { name: "8 inch studio monitor", d: DRV.d8, vb: 45, fb: 38 } };
+DEMOS.push({
+  id: "reading-spec", group: "DSP and specs", title: "Frequency response spec",
+  more: ["#rs-3"],
+  html: () => `<div class="controls">
+      ${selectBox("rs-s", "Speaker", Object.entries(SPECSPK).map(([k, v]) => [k, v.name]), "s3")}
+      ${slider("rs-t", "Tolerance window", 1, 6, .5, 2, "pm")}
+      ${selectBox("rs-q", "Low-frequency extension at", [["3", "−3 dB"], ["6", "−6 dB"], ["10", "−10 dB"]], "10")}
+    </div>
+    <div class="readout">${stat("rs-spec", "Spec at this tolerance")}${stat("rs-low", "Low-frequency extension")}${stat("rs-3", "−3 dB point")}</div>
+    <div class="stage"><div class="card"><h2>Frequency response</h2><div class="legend"><span><i style="background:var(--accent)"></i>Response</span><span><i class="sq" style="background:rgba(0,255,136,.18)"></i>Tolerance window</span><span><i class="dash" style="color:var(--port)"></i>−3, −6 and −10 dB points</span></div><canvas id="rs-plot"></canvas></div></div>`,
+  resp(f, flat) {
+    const s = SPECSPK[$("rs-s").value], v = db(cabs(vented(f, s.d, s.vb, s.fb).g));
+    const lp = -10 * Math.log10(1 + Math.pow(f / 26000, 4)), rip = flat ? 0 : 0.75 * num("rs-t") * Math.sin(TAU * Math.log2(f / 600) / 1.4) / (1 + Math.pow(150 / f, 4)); // ripple grows with the window, so the window sets how flat the speaker is
+    return v + lp + rip;
+  },
+  draw() {
+    const fs = logSpace(20, 20000, 900), tol = num("rs-t"), ref = (() => { const a = logSpace(300, 3000, 80); return a.reduce((s, f) => s + this.resp(f, true), 0) / a.length; })();
+    const dv = f => this.resp(f) - ref;
+    let lo = 1000; for (let f = 1000; f > 15; f /= 1.005) { if (Math.abs(dv(f)) > tol) break; lo = f; }
+    let hi = 1000; for (let f = 1000; f < 30000; f *= 1.005) { if (Math.abs(dv(f)) > tol) break; hi = f; }
+    const pt = d => { let p = 120; for (let f = 120; f > 10; f /= 1.003) { if (dv(f) < -d) return p; p = f; } return 10; };
+    setStat("rs-spec", Math.round(lo) + " Hz – " + (hi >= 20000 ? "20 kHz+" : hi >= 1000 ? (hi / 1000).toFixed(1) + " kHz" : Math.round(hi) + " Hz") + " <small>±" + tol + " dB</small>");
+    const q = num("rs-q"); setStat("rs-low", Math.round(pt(q)) + " Hz <small>(−" + q + " dB)</small>");
+    setStat("rs-3", Math.round(pt(3)) + " Hz");
+    const P = prep($("rs-plot")), fr = freqFrame(P, 20, 20000, -24, 8, "Level (dB)", [-20, -10, 0], [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]);
+    fr.clip();
+    P.c.fillStyle = "rgba(0,255,136,.13)"; P.c.fillRect(fr.X(lo), fr.Y(tol), fr.X(Math.min(hi, 20000)) - fr.X(lo), fr.Y(-tol) - fr.Y(tol));
+    hline(P.c, fr, 0, "#555", [3, 4], 1);
+    [3, 6, 10].forEach(d => { const f = pt(d); P.c.strokeStyle = COL.port; P.c.setLineDash([5, 5]); P.c.lineWidth = d === q ? 2.5 : 1.2; P.c.beginPath(); P.c.moveTo(fr.X(f), fr.Y(-d)); P.c.lineTo(fr.X(f), fr.Y(-24)); P.c.stroke(); P.c.setLineDash([]); dot(P.c, fr.X(f), fr.Y(-d), d === q ? 6 : 4, COL.port); });
+    curve(P.c, fr, fs.map(f => [f, dv(f)]), COL.accent, 3.2); P.c.restore();
+    [3, 6, 10].forEach((d, i) => { const f = pt(d); pill(P.c, "−" + d + " dB at " + Math.round(f) + " Hz", fr.X(f) + 8, fr.Y(-d) + 4 + i * 0, d === q ? COL.port : COL.muted); });
+    pill(P.c, "±" + tol + " dB window", fr.X(Math.sqrt(lo * Math.min(hi, 20000))), fr.Y(tol) - 16, COL.accent, "center");
+  }
+});
+
+// ===== 12. Walls add bass =====
+// zs: speaker centre above the desk, ze: ear above the desk, fe: below this the desk is small next to the wavelength and reflects less
+const WB = { depth: 0.14, width: 0.1, listen: 1.22, zs: 0.12, ze: 0.4, fe: 140 };
+DEMOS.push({
+  id: "walls", group: "Placement", title: "SBIR",
+  more: ["#wb-port"],
+  html: () => `<div class="controls">
+      <div class="ctl"><span class="lab">Position</span><div class="btnrow"><button class="btn" data-wb="open" aria-pressed="false">Open space</button><button class="btn" data-wb="wall" aria-pressed="true">Near a wall</button><button class="btn" data-wb="corner" aria-pressed="false">In a corner</button></div></div>
+      ${slider("wb-g", "Distance from the wall", 0.15, 4, .05, 0.25, "ft")}
+      ${toggles("Speaker", [["wb-rp", "Rear port", true], ["wb-ps", "Boundary EQ", false]])}
+      ${toggles("Surface", [["wb-dk", "Desk", false]])}
+    </div>
+    <div class="readout">${stat("wb-lift", "Change at 50 Hz")}${stat("wb-dip", "Deepest dip")}${stat("wb-port", "Port gap")}${stat("wb-desk", "Desk boost")}</div>
+    <div class="stage two"><div class="card"><h2>Top view</h2><canvas id="wb-geo"></canvas></div>
+    <div class="card"><h2>Response at the listener</h2><div class="legend"><span><i style="background:var(--accent)"></i><b id="wb-lw" style="font-weight:inherit">With the walls</b></span><span><i style="background:var(--ink)"></i>Speaker alone</span><span id="wb-k" style="display:none"><i class="dash" style="color:#9a9a9a"></i>No boundary EQ</span></div><canvas id="wb-plot"></canvas></div></div>`,
+  pos: "wall",
+  init() {
+    document.querySelectorAll("[data-wb]").forEach(b => b.onclick = () => { this.pos = b.dataset.wb; document.querySelectorAll("[data-wb]").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false")); this.draw(); });
+    document.querySelectorAll("[data-wb]").forEach(x => x.setAttribute("aria-pressed", x.dataset.wb === this.pos ? "true" : "false"));
+    ["wb-rp", "wb-ps", "wb-dk"].forEach(id => $(id).onclick = () => { $(id).setAttribute("aria-pressed", on(id) ? "false" : "true"); this.draw(); });
+  },
+  geom() {
+    const gap = num("wb-g") * FT, sy = this.pos === "corner" ? gap + WB.width / 2 : 1.5, front = gap + WB.depth;
+    const desk = on("wb-dk"), z = WB.zs;
+    return { gap, sy, front, desk, cone: [front, sy, z], port: on("wb-rp") ? [gap, sy, z] : [front, sy - 0.03, z], lis: [front + WB.listen, sy, desk ? WB.ze : z] };
+  },
+  sum(f, walls, noDesk) {
+    const g = this.geom(), k = TAU * f / C, back = 1 / (1 + Math.pow(f / 1150, 2)), v = vented(f, D3, 1.5, 70);
+    const fe = Math.pow(f / WB.fe, 2), rd = fe / (1 + fe) / (1 + Math.pow(f / 2000, 2));
+    const img = (p) => { let list = [[p, 1]]; if (!walls) return list;
+      if (this.pos !== "open") list.push([[-p[0], p[1], p[2]], back]);
+      if (this.pos === "corner") { list.push([[p[0], -p[1], p[2]], back]); list.push([[-p[0], -p[1], p[2]], back * back]); }
+      if (g.desk && !noDesk) list = list.concat(list.map(([q, a]) => [[q[0], q[1], -q[2]], a * rd]));
+      return list; };
+    let tot = cx(0);
+    [[g.cone, v.cone], [g.port, v.port]].forEach(([p, w]) => img(p).forEach(([q, a]) => { const r = Math.hypot(g.lis[0] - q[0], g.lis[1] - q[1], g.lis[2] - q[2]); tot = cadd(tot, cmul(w, cscale(cexp(-k * r), a / r))); }));
+    return tot;
+  },
+  comp(f) {
+    if (!on("wb-ps")) return 0; const x = this.pos === "corner" ? 6 : this.pos === "wall" ? 3 : 0, q = 0.8 * (f / 300 - 300 / f);
+    return -x / (1 + Math.pow(f / 150, 2)) + (on("wb-dk") ? -3 / (1 + q * q) : 0);
+  },
+  resp(f, withComp) { return db(cabs(this.sum(f, true)) / cabs(this.sum(f, false))) + (withComp ? this.comp(f) : 0); },
+  deskOnly(f) { return db(cabs(this.sum(f, true)) / cabs(this.sum(f, true, true))); },
+  alone(f) { return db(cabs(this.sum(f, false)) * WB.listen); },
+  draw() {
+    const g = this.geom(), fTop = g.desk ? 2000 : 1000, fs = logSpace(20, fTop, 500), walls = this.pos !== "open" || g.desk;
+    $("wb-lw").textContent = g.desk ? (this.pos === "open" ? "With the desk" : "With the walls and desk") : "With the walls";
+    let bump = -99, fbump = 0; if (g.desk) fs.forEach(f => { if (f >= 100 && f <= 1000) { const v = this.deskOnly(f); if (v > bump) { bump = v; fbump = f; } } });
+    $("wb-desk").closest(".stat").style.display = g.desk ? "" : "none";
+    setStat("wb-desk", g.desk ? (bump > 0 ? "+" : "") + bump.toFixed(1) + " dB <small>at " + Math.round(fbump) + " Hz</small>" : "No desk", g.desk && bump > 3 ? "bad" : "");
+    const lift = this.resp(50, true); setStat("wb-lift", (lift > 0 ? "+" : "") + lift.toFixed(1) + " dB", lift > 4 ? "bad" : "");
+    let dmin = 99, fdip = 0; fs.forEach(f => { if (f > 60 && f < 500) { const v = this.resp(f, true); if (v < dmin) { dmin = v; fdip = f; } } });
+    setStat("wb-dip", this.pos === "open" ? "None" : dmin.toFixed(1) + " dB <small>at " + Math.round(fdip) + " Hz</small>", dmin < -6 ? "bad" : "");
+    setStat("wb-port", this.pos === "open" ? "No wall" : on("wb-rp") ? fmtLen(g.gap) + " <small>(" + (g.gap / IN).toFixed(1) + " in)</small>" : "Front port");
+    $("wb-k").style.display = on("wb-ps") && walls ? "" : "none";
+    const P = prep($("wb-plot")), fr = freqFrame(P, 20, fTop, -30, 15, "Level (dB)", [-30, -20, -10, 0, 10], g.desk ? [20, 50, 100, 200, 500, 1000, 2000] : [20, 30, 50, 100, 200, 300, 500, 1000]);
+    fr.clip(); curve(P.c, fr, fs.map(f => [f, this.alone(f)]), COL.ink, 2);
+    if (on("wb-ps") && walls) curve(P.c, fr, fs.map(f => [f, this.alone(f) + this.resp(f, false)]), "#9a9a9a", 2, [7, 6]);
+    if (walls) curve(P.c, fr, fs.map(f => [f, this.alone(f) + this.resp(f, true)]), COL.accent, 3.2); P.c.restore();
+    if (g.desk && bump > 1) pill(P.c, "Desk reflection boost", fr.X(fbump), fr.T + 14, COL.signal, "center");
+    if (this.pos !== "open" && dmin < -3) pill(P.c, "SBIR dip", fr.X(fdip), fr.Y(this.alone(fdip) + dmin) + 22, COL.pressure, "center");
+    if (this.pos !== "open") pill(P.c, lift > 0 ? "Extra bass" : "Bass", fr.X(60), fr.Y(this.alone(60) + this.resp(60, true)) - 24, COL.accent, "center");
+    else if (!g.desk) pill(P.c, "No walls nearby", fr.L + 10, fr.T + 14, COL.ink);
+    // top view
+    const Gm = prep($("wb-geo")), c = Gm.c, span = g.lis[0] + 0.2, s = Math.min((Gm.w - 70) / span, (Gm.h - 70) / (this.pos === "corner" ? Math.max(g.sy + 0.45, 0.8) : 0.9));
+    const ox = 40, oy = this.pos === "corner" ? Gm.h - 30 : Gm.h / 2, X = x => ox + x * s, Y = y => this.pos === "corner" ? oy - y * s : oy - (y - g.sy) * s;
+    c.fillStyle = "#5d5d5d";
+    if (this.pos !== "open") c.fillRect(ox - 10, 14, 10, Gm.h - 28);
+    if (this.pos === "corner") c.fillRect(ox - 10, oy, Gm.w - ox, 10);
+    if (this.pos !== "open") {
+      c.fillStyle = COL.muted; c.save(); c.translate(ox - 22, this.pos === "corner" ? 60 : oy - 50); c.rotate(-Math.PI / 2); c.textAlign = "center"; c.fillText("Wall", 0, 0); c.restore();
+    }
+    c.fillStyle = COL.ink; c.fillRect(X(g.gap), Y(g.sy) - WB.width * s / 2, WB.depth * s, WB.width * s);
+    c.fillStyle = COL.accent; c.fillRect(X(g.front) - 4, Y(g.sy) - WB.width * s / 2 + 2, 4, WB.width * s - 4);
+    dot(c, X(g.port[0]) + (on("wb-rp") ? -3 : 0), Y(g.port[1]), 5, COL.port);
+    arrow(c, X(g.front) + 10, Y(g.sy), X(g.lis[0]) - 18, Y(g.sy), COL.ink, 2.5);
+    dot(c, X(g.lis[0]), Y(g.sy), 12, COL.velocity); c.fillStyle = COL.ink; c.textAlign = "center"; c.fillText("You", X(g.lis[0]), Y(g.sy) - 24);
+    if (this.pos !== "open") { if (g.gap * s > 34) arrow(c, X(g.gap) - 4, Y(g.sy) - WB.width * s / 2 - 16, ox + 6, Y(g.sy) - WB.width * s / 2 - 16, COL.accent, 2.5); pill(c, "Bass also radiates backward", ox + 8, Y(g.sy) - WB.width * s / 2 - 40, COL.accent); }
+    if (on("wb-rp")) pill(c, "Rear port", Math.max(X(g.gap) - 6, ox + 8), Y(g.sy) + WB.width * s / 2 + 22, COL.port);
+    if (g.desk) {
+      // side view inset: the desk bounce
+      const iw = Math.min(260, Gm.w * 0.46), ih = 140, ix = Gm.w - iw - 12, iy = 12;
+      c.fillStyle = COL.bg; c.fillRect(ix, iy, iw, ih); c.strokeStyle = "#3a3a3a"; c.lineWidth = 1; c.strokeRect(ix, iy, iw, ih);
+      c.fillStyle = COL.muted; c.textAlign = "left"; c.fillText("Side view", ix + 8, iy + 14);
+      const dy = iy + ih - 38, sx0 = ix + 26, ex = ix + iw - 26, zsc = (dy - iy - 30) / WB.ze;
+      c.fillStyle = "#5d5d5d"; c.fillRect(ix + 8, dy, iw - 16, 6); c.fillStyle = COL.muted; c.textAlign = "right"; c.fillText("Desk", ix + iw - 10, dy - 9); c.textAlign = "left";
+      const spy = dy - WB.zs * zsc, eyy = dy - WB.ze * zsc; c.fillStyle = COL.ink; c.fillRect(sx0 - 9, spy - 14, 12, dy - spy + 14 - 2);
+      const rx = sx0 + (ex - sx0) * WB.zs / (WB.zs + WB.ze);
+      c.strokeStyle = COL.ink; c.lineWidth = 2; c.beginPath(); c.moveTo(sx0 + 4, spy); c.lineTo(ex - 8, eyy); c.stroke();
+      c.strokeStyle = COL.signal; c.setLineDash([5, 4]); c.beginPath(); c.moveTo(sx0 + 4, spy); c.lineTo(rx, dy); c.lineTo(ex - 8, eyy); c.stroke(); c.setLineDash([]);
+      dot(c, ex, eyy, 7, COL.velocity); pill(c, "Reflection off the desk", ix + 10, dy + 22, COL.signal);
+    }
+  }
+});
+
+// ---------- router ----------
+const nav = $("nav"), mainEl = $("main"); let current = null;
+let lastGroup = null;
+DEMOS.forEach((d, i) => {
+  if (d.group !== lastGroup) { const gdiv = document.createElement("div"); gdiv.className = "grp"; gdiv.textContent = d.group; nav.insertBefore(gdiv, nav.querySelector(".foot")); lastGroup = d.group; }
+  const a = document.createElement("a"); a.href = "#" + d.id; a.innerHTML = `<span class="n">${i + 1}</span><span>${d.title}</span>`; a.dataset.id = d.id; nav.insertBefore(a, nav.querySelector(".foot"));
+});
+function show() {
+  const id = (location.hash || "").slice(1), d = DEMOS.find(x => x.id === id) || DEMOS[0];
+  if (current !== d) { audioStop(); animStop(); }
+  current = d; loadCols();
+  nav.querySelectorAll("a").forEach(a => { if (a.dataset.id === d.id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  mainEl.innerHTML = `<h1>${d.title}</h1>` + d.html();
+  (d.more || []).forEach(sel => { const el = mainEl.querySelector(sel); const box = el && el.closest(".stat, .ctl"); if (box) box.classList.add("more"); });
+  syncOutputs(mainEl);
+  mainEl.querySelectorAll("input[type=range], select").forEach(el => el.addEventListener("input", () => { syncOutputs(mainEl); d.draw(); }));
+  if (d.init) d.init();
+  d.draw();
+  mainEl.scrollTop = 0;
+}
+function setDetail(v) {
+  document.body.classList.toggle("detail", v); const b = $("detail-btn");
+  b.setAttribute("aria-pressed", v ? "true" : "false"); b.textContent = v ? "Show fewer details" : "Show all details";
+  setTimeout(() => current && current.draw(), 30);
+}
+$("detail-btn").onclick = () => setDetail(!document.body.classList.contains("detail"));
+window.addEventListener("hashchange", show);
+let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => current && current.draw(), 80); });
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input, select, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase(), i = DEMOS.indexOf(current);
+  if (k === "p") { document.body.classList.toggle("present"); setTimeout(() => current.draw(), 30); }
+  else if (k === "d") setDetail(!document.body.classList.contains("detail"));
+  else if (k === "f") { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); } catch (err) {} }
+  else if (k === "escape") { document.body.classList.remove("present"); setTimeout(() => current.draw(), 30); }
+  else if (/^[0-9]$/.test(k)) { const n = k === "0" ? 10 : +k; if (DEMOS[n - 1]) location.hash = DEMOS[n - 1].id; }
+  else if (k === "arrowright" && !e.target.matches("button")) location.hash = DEMOS[(i + 1) % DEMOS.length].id;
+  else if (k === "arrowleft" && !e.target.matches("button")) location.hash = DEMOS[(i - 1 + DEMOS.length) % DEMOS.length].id;
+});
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => current && current.draw());
+show();
+}
+</script>
+</body>
+</html>
