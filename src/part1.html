@@ -91,6 +91,18 @@ body.present { grid-template-columns: 1fr; }
   .btn { padding: 4px 9px; font-size: 13px; min-height: 30px; }
   body { grid-template-columns: 220px 1fr; } nav a { font-size: 13.5px; padding: 5px 8px; } nav .grp { padding-top: 8px; }
 }
+.desk-only { display: none; }
+@media (max-width: 1023px) {
+  .desk-only { display: flex; flex-direction: column; position: fixed; inset: 0; z-index: 200; overflow: auto; align-items: center; justify-content: center; padding: 24px; text-align: center; color: var(--ink); background: radial-gradient(ellipse at 30% 0%, #1a1a1f 0%, #0e0e10 50%, #08080a 100%); }
+  .desk-only .crest { display: block; height: 72px; width: auto; margin: 0 auto 16px; }
+  .desk-only .title { font-size: 24px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.1; }
+  .desk-only .sub { font-size: 11px; font-weight: 800; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; margin-top: 6px; }
+  .desk-only .card { margin-top: 24px; padding: 18px; width: 100%; max-width: 360px; box-sizing: border-box; background: rgba(0, 255, 136, 0.06); border: 1px solid var(--accent); border-radius: 10px; box-shadow: 0 0 0 1px rgba(0, 255, 136, 0.18), 0 8px 28px rgba(0, 0, 0, 0.6); }
+  .desk-only .label { font-size: 11px; font-weight: 800; color: var(--accent); letter-spacing: 1.5px; margin-bottom: 8px; }
+  .desk-only p { font-size: 15px; line-height: 1.55; color: #c9c9c9; margin: 0; }
+  body > *:not(.desk-only):not(script):not(style) { display: none !important; }
+  body { overflow: hidden; }
+}
 </style>
 </head>
 <body>
@@ -99,3 +111,12 @@ body.present { grid-template-columns: 1fr; }
   <div class="foot"><b>P</b> hide menu · <b>F</b> fullscreen · <b>D</b> all details · <b>arrows</b> next demo<button class="btn" id="detail-btn" aria-pressed="false">Show all details</button></div>
 </nav>
 <main id="main"></main>
+<div class="desk-only" role="note">
+  <img class="crest" src="img/crest-on-dark.svg" alt="Audio University">
+  <div class="title">Speaker Visualizer</div>
+  <div class="sub">Audio University</div>
+  <div class="card">
+    <div class="label">DESKTOP ONLY</div>
+    <p>The Speaker Visualizer doesn't work on mobile, because its charts and controls need a bigger screen. Come back on a desktop or laptop. Already on a computer? Make this window bigger and the visualizer will load.</p>
+  </div>
+</div>
