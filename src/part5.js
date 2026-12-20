@@ -185,7 +185,10 @@ DEMOS.forEach((d, i) => {
   if (d.group !== lastGroup) { const gdiv = document.createElement("div"); gdiv.className = "grp"; gdiv.textContent = d.group; nav.insertBefore(gdiv, nav.querySelector(".foot")); lastGroup = d.group; }
   const a = document.createElement("a"); a.href = "#" + d.id; a.innerHTML = `<span class="n">${i + 1}</span><span>${d.title}</span>`; a.dataset.id = d.id; nav.insertBefore(a, nav.querySelector(".foot"));
 });
+const DESK_ONLY = window.matchMedia("(max-width: 1023px)");
+let dqLast = DESK_ONLY.matches;
 function show() {
+  if (DESK_ONLY.matches) { audioStop(); animStop(); current = null; mainEl.innerHTML = ""; return; }
   const id = (location.hash || "").slice(1), d = DEMOS.find(x => x.id === id) || DEMOS[0];
   if (current !== d) { audioStop(); animStop(); }
   current = d; loadCols();
@@ -205,9 +208,12 @@ function setDetail(v) {
 }
 $("detail-btn").onclick = () => setDetail(!document.body.classList.contains("detail"));
 window.addEventListener("hashchange", show);
-let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => current && current.draw(), 80); });
+let rz; window.addEventListener("resize", () => {
+  if (DESK_ONLY.matches !== dqLast) { dqLast = DESK_ONLY.matches; show(); return; }
+  clearTimeout(rz); rz = setTimeout(() => current && current.draw(), 80);
+});
 document.addEventListener("keydown", e => {
-  if (e.target.matches("input, select, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!current || e.target.matches("input, select, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase(), i = DEMOS.indexOf(current);
   if (k === "p") { document.body.classList.toggle("present"); setTimeout(() => current.draw(), 30); }
   else if (k === "d") setDetail(!document.body.classList.contains("detail"));
