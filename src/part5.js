@@ -208,8 +208,12 @@ function setDetail(v) {
 }
 $("detail-btn").onclick = () => setDetail(!document.body.classList.contains("detail"));
 window.addEventListener("hashchange", show);
+function deskCheck() { if (DESK_ONLY.matches !== dqLast) { dqLast = DESK_ONLY.matches; show(); return true; } return false; }
+/* Circle can load this page in a narrow frame and widen it without a resize event, so also listen for the media query change and check again on load. */
+if (DESK_ONLY.addEventListener) DESK_ONLY.addEventListener("change", deskCheck); else if (DESK_ONLY.addListener) DESK_ONLY.addListener(deskCheck);
+window.addEventListener("load", deskCheck);
 let rz; window.addEventListener("resize", () => {
-  if (DESK_ONLY.matches !== dqLast) { dqLast = DESK_ONLY.matches; show(); return; }
+  if (deskCheck()) return;
   clearTimeout(rz); rz = setTimeout(() => current && current.draw(), 80);
 });
 document.addEventListener("keydown", e => {
