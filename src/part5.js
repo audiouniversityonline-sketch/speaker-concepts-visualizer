@@ -203,17 +203,51 @@ function gateSet() { try { localStorage.setItem(GATE_KEY, "1"); } catch (e) {} }
 let gatePassed = SV_MEMBER || SV_OPTED || gateGet();
 if (SV_OPTED) gateSet();
 let gateFirstId = null, gatePending = null;
+// Kit answers 200 even when it did not save the sign-up, so read the status in the body:
+//   "success"      saved
+//   "quarantined"  held until the visitor passes Kit's security check, shown at `url`
+//   anything else  refused, usually the address
+// A network failure or a slow answer must never lock someone out, so those count as "offline" and let them in.
 function submitToKit(email, firstName) {
-  if (!KIT_FORM_ID) return Promise.resolve(false);
+  if (!KIT_FORM_ID) return Promise.resolve({ state: "offline" });
   try {
     const body = new URLSearchParams(); body.set("email_address", String(email).trim());
     if ((firstName || "").trim()) body.set("fields[first_name]", firstName.trim());
-    return fetch("https://app.kit.com/forms/" + KIT_FORM_ID + "/subscriptions", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" }, body: body.toString() }).then(() => true).catch(() => false);
-  } catch (e) { return Promise.resolve(false); }
+    const post = fetch("https://app.kit.com/forms/" + KIT_FORM_ID + "/subscriptions", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" }, body: body.toString() })
+      .then(r => r.ok ? r.json() : null)
+      .then(j => {
+        if (!j) return { state: "offline" };
+        if (j.status === "success") return { state: "saved" };
+        if (j.status === "quarantined" && isKitUrl(j.url)) return { state: "check", url: j.url };
+        return { state: j.errors ? "refused" : "offline" };
+      }).catch(() => ({ state: "offline" }));
+    return Promise.race([post, new Promise(done => setTimeout(() => done({ state: "offline" }), 8000))]);
+  } catch (e) { return Promise.resolve({ state: "offline" }); }
+}
+function isKitUrl(u) { try { const x = new URL(u); return x.protocol === "https:" && /(^|\.)(kit|convertkit)\.com$/.test(x.hostname); } catch (e) { return false; } }
+// Kit's security check, shown the way Kit's own form script shows it: its page in a frame, which posts
+// ckjs:guard:loaded, ckjs:guard:size and ckjs:guard:confirmed. If none of those arrive, the page failed, so let the visitor in.
+let checkStop = null;
+function showCheck(url, done) {
+  if (checkStop) checkStop();
+  const box = gateEl.querySelector(".box"), f = document.createElement("iframe"); f.title = "Kit security check"; f.src = url;
+  const stop = () => { clearTimeout(timer); window.removeEventListener("message", hear); f.remove(); gateEl.classList.remove("checking"); box.style.maxWidth = ""; checkStop = null; };
+  const hear = e => {
+    if (e.source !== f.contentWindow || !isKitUrl(e.origin)) return;
+    const d = e.data || {};
+    if (d.name === "ckjs:guard:loaded" || d.name === "ckjs:guard:size") clearTimeout(timer);
+    if (d.name === "ckjs:guard:size" && d.height > 0) f.style.height = Math.min(Math.max(d.height, 200), 900) + "px";
+    if (d.name === "ckjs:guard:size" && d.width > 0) box.style.maxWidth = Math.max(d.width + 50, 440) + "px";
+    if (d.name === "ckjs:guard:confirmed") { stop(); done(); }
+  };
+  const timer = setTimeout(() => { stop(); done(); }, 15000);
+  window.addEventListener("message", hear);
+  checkStop = stop;
+  $("gate-check").appendChild(f); gateEl.classList.add("checking");
 }
 const gateEl = $("gate");
 function openGate() { gateEl.hidden = false; setTimeout(() => $("gate-name").focus(), 30); }
-function closeGate() { gateEl.hidden = true; gatePending = null; }
+function closeGate() { if (checkStop) checkStop(); gateEl.hidden = true; gatePending = null; }
 $("gate-x").onclick = closeGate;
 gateEl.addEventListener("click", e => { if (e.target === gateEl) closeGate(); });
 gateEl.addEventListener("keydown", e => { if (e.key === "Escape") closeGate(); if (e.key === "Enter" && e.target.matches("input")) $("gate-go").click(); e.stopPropagation(); });
@@ -222,8 +256,17 @@ $("gate-go").onclick = () => {
   n.classList.remove("bad"); m.classList.remove("bad"); err.textContent = "";
   if (!n.value.trim()) { n.classList.add("bad"); err.textContent = "Please add your first name."; n.focus(); return; }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.value.trim())) { m.classList.add("bad"); err.textContent = "Please check your email address."; m.focus(); return; }
-  submitToKit(m.value, n.value); gateSet(); gatePassed = true;
-  const go = gatePending; closeGate(); if (go) location.hash = go;
+  const btn = $("gate-go"), label = btn.textContent;
+  if (btn.disabled || checkStop) return;
+  const unlock = () => { gateSet(); gatePassed = true; const go = gatePending; closeGate(); if (go) location.hash = go; };
+  btn.disabled = true; btn.textContent = "One moment";
+  submitToKit(m.value, n.value).then(r => {
+    btn.disabled = false; btn.textContent = label;
+    if (gateEl.hidden) { if (r.state === "saved") { gateSet(); gatePassed = true; } return; }
+    if (r.state === "check") showCheck(r.url, unlock);
+    else if (r.state === "refused") { m.classList.add("bad"); err.textContent = "That address wasn't accepted. Please check it."; m.focus(); }
+    else unlock();
+  });
 };
 const DESK_ONLY = window.matchMedia("(max-width: 1023px)");
 let dqLast = DESK_ONLY.matches;

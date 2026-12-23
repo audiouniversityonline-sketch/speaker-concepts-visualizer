@@ -23,7 +23,7 @@ Same pattern as the Monitoring Visualizer:
 | New visitors | `?v=N` | Circle page `/speaker-visualizer-sign-up`, for YouTube descriptions and any public link | First demo free; opening a second asks for first name and email |
 | Members | `?tier=member&v=N` | Available if a members-only page is ever needed | Never shown |
 
-The gate posts to the Kit form in `KIT_FORM_ID` (`src/part5.js`) and remembers the visitor in `localStorage` (`sv_subscribed`), so returning visitors are not asked again. Kit then emails the link to `/speaker-visualizer`. It is friction for a lead magnet, not access control. After an update, raise `?v=N` in the iframe on both Circle pages so visitors load the new version.
+The gate posts to the Kit form in `KIT_FORM_ID` (`src/part5.js`) and remembers the visitor in `localStorage` (`sv_subscribed`), so returning visitors are not asked again. Kit answers 200 even when it holds a sign-up for its security check, so `submitToKit` reads the status: a held visitor sees Kit's check in the box, and the tool opens once they pass it. If Kit can't be reached, or its check page never loads, the visitor gets in. Kit then emails the link to `/speaker-visualizer`. It is friction for a lead magnet, not access control. After an update, raise `?v=N` in the iframe on both Circle pages so visitors load the new version.
 
 ## Keys
 
