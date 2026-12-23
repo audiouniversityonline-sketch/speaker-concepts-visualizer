@@ -185,11 +185,59 @@ DEMOS.forEach((d, i) => {
   if (d.group !== lastGroup) { const gdiv = document.createElement("div"); gdiv.className = "grp"; gdiv.textContent = d.group; nav.insertBefore(gdiv, nav.querySelector(".foot")); lastGroup = d.group; }
   const a = document.createElement("a"); a.href = "#" + d.id; a.innerHTML = `<span class="n">${i + 1}</span><span>${d.title}</span>`; a.dataset.id = d.id; nav.insertBefore(a, nav.querySelector(".foot"));
 });
+// ---------- email gate ----------
+// Same links as the Monitoring Visualizer and the Troubleshooting Lab:
+//   ?optedin=1    people already on the list and members (Circle page /speaker-visualizer, emails), never gated
+//   ?tier=member  available for a members-only page, never gated
+//   bare link     cold visitors (YouTube, Circle page /speaker-visualizer-sign-up): the first demo is free,
+//                 opening a second one asks for a first name and email
+// The gate lives in localStorage, so it is friction for a lead magnet, not access control.
+// KIT_FORM_ID is the numeric id from https://app.kit.com/forms/<id>/subscriptions. Blank it and the gate
+// still works (remembers locally, lets people in); it just stops posting to Kit.
+const KIT_FORM_ID = "10372653"; // Kit form "Speaker Visualizer"
+const GATE_KEY = "sv_subscribed";
+const SV_Q = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(""); } })();
+const SV_MEMBER = SV_Q.get("tier") === "member", SV_OPTED = SV_Q.get("optedin") === "1";
+function gateGet() { try { return localStorage.getItem(GATE_KEY) === "1"; } catch (e) { return false; } }
+function gateSet() { try { localStorage.setItem(GATE_KEY, "1"); } catch (e) {} }
+let gatePassed = SV_MEMBER || SV_OPTED || gateGet();
+if (SV_OPTED) gateSet();
+let gateFirstId = null, gatePending = null;
+function submitToKit(email, firstName) {
+  if (!KIT_FORM_ID) return Promise.resolve(false);
+  try {
+    const body = new URLSearchParams(); body.set("email_address", String(email).trim());
+    if ((firstName || "").trim()) body.set("fields[first_name]", firstName.trim());
+    return fetch("https://app.kit.com/forms/" + KIT_FORM_ID + "/subscriptions", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" }, body: body.toString() }).then(() => true).catch(() => false);
+  } catch (e) { return Promise.resolve(false); }
+}
+const gateEl = $("gate");
+function openGate() { gateEl.hidden = false; setTimeout(() => $("gate-name").focus(), 30); }
+function closeGate() { gateEl.hidden = true; gatePending = null; }
+$("gate-x").onclick = closeGate;
+gateEl.addEventListener("click", e => { if (e.target === gateEl) closeGate(); });
+gateEl.addEventListener("keydown", e => { if (e.key === "Escape") closeGate(); if (e.key === "Enter" && e.target.matches("input")) $("gate-go").click(); e.stopPropagation(); });
+$("gate-go").onclick = () => {
+  const n = $("gate-name"), m = $("gate-email"), err = $("gate-err");
+  n.classList.remove("bad"); m.classList.remove("bad"); err.textContent = "";
+  if (!n.value.trim()) { n.classList.add("bad"); err.textContent = "Please add your first name."; n.focus(); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.value.trim())) { m.classList.add("bad"); err.textContent = "Please check your email address."; m.focus(); return; }
+  submitToKit(m.value, n.value); gateSet(); gatePassed = true;
+  const go = gatePending; closeGate(); if (go) location.hash = go;
+};
 const DESK_ONLY = window.matchMedia("(max-width: 1023px)");
 let dqLast = DESK_ONLY.matches;
 function show() {
   if (DESK_ONLY.matches) { audioStop(); animStop(); current = null; mainEl.innerHTML = ""; return; }
   const id = (location.hash || "").slice(1), d = DEMOS.find(x => x.id === id) || DEMOS[0];
+  if (!gatePassed) {
+    if (gateFirstId === null) gateFirstId = d.id;
+    else if (d.id !== gateFirstId) {
+      const back = current ? current.id : gateFirstId;
+      try { history.replaceState(null, "", location.pathname + location.search + "#" + back); } catch (e) {}
+      gatePending = d.id; openGate(); return;
+    }
+  }
   if (current !== d) { audioStop(); animStop(); }
   current = d; loadCols();
   nav.querySelectorAll("a").forEach(a => { if (a.dataset.id === d.id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
@@ -217,7 +265,7 @@ let rz; window.addEventListener("resize", () => {
   clearTimeout(rz); rz = setTimeout(() => current && current.draw(), 80);
 });
 document.addEventListener("keydown", e => {
-  if (!current || e.target.matches("input, select, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!current || !gateEl.hidden || e.target.matches("input, select, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase(), i = DEMOS.indexOf(current);
   if (k === "p") { document.body.classList.toggle("present"); setTimeout(() => current.draw(), 30); }
   else if (k === "d") setDetail(!document.body.classList.contains("detail"));

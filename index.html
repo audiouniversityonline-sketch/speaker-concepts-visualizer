@@ -91,6 +91,20 @@ body.present { grid-template-columns: 1fr; }
   .btn { padding: 4px 9px; font-size: 13px; min-height: 30px; }
   body { grid-template-columns: 220px 1fr; } nav a { font-size: 13.5px; padding: 5px 8px; } nav .grp { padding-top: 8px; }
 }
+/* Email gate (free cold link only), the same one as the Monitoring Visualizer */
+.gate { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.78); display: flex; align-items: center; justify-content: center; padding: 18px; }
+.gate[hidden] { display: none; }
+.gate .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; max-width: 440px; width: 100%; padding: 26px 24px 20px; position: relative; }
+.gate h2 { font-family: var(--font-display); font-weight: 800; font-size: 26px; line-height: 1.12; margin: 0 0 8px; color: var(--ink); }
+.gate p { color: var(--muted); font-size: 15px; line-height: 1.45; margin: 0 0 16px; }
+.gate input { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: var(--ink); background: #0d0d0d; border: 1px solid var(--line); border-radius: 8px; padding: 11px 13px; margin-bottom: 10px; outline: none; }
+.gate input:focus { border-color: var(--accent); }
+.gate input.bad { border-color: #ff6b6b; }
+.gate .err { color: #ff6b6b; font-size: 13px; min-height: 18px; margin: -2px 0 6px; }
+.gate .go { display: block; width: 100%; font: inherit; font-weight: 800; font-size: 16px; color: #000; background: var(--accent); border: 0; border-radius: 8px; padding: 12px; cursor: pointer; }
+.gate .fine { color: var(--muted); font-size: 13px; margin: 14px 0 0; }
+.gate .fine a { color: var(--accent); }
+.gate .x { position: absolute; top: 10px; right: 12px; background: none; border: 0; color: var(--muted); font-size: 22px; cursor: pointer; line-height: 1; }
 .desk-only { display: none; }
 @media (max-width: 1023px) {
   .desk-only { display: flex; flex-direction: column; position: fixed; inset: 0; z-index: 200; overflow: auto; align-items: center; justify-content: center; padding: 24px; text-align: center; color: var(--ink); background: radial-gradient(ellipse at 30% 0%, #1a1a1f 0%, #0e0e10 50%, #08080a 100%); }
@@ -111,6 +125,18 @@ body.present { grid-template-columns: 1fr; }
   <div class="foot"><b>P</b> hide menu · <b>F</b> fullscreen · <b>D</b> all details · <b>arrows</b> next demo<button class="btn" id="detail-btn" aria-pressed="false">Show all details</button></div>
 </nav>
 <main id="main"></main>
+<div class="gate" id="gate" hidden role="dialog" aria-modal="true" aria-labelledby="gate-title">
+  <div class="box">
+    <button class="x" id="gate-x" aria-label="Close">&times;</button>
+    <h2 id="gate-title">Add your email to keep exploring</h2>
+    <p>Enter your email to open the other ten demos for free.</p>
+    <input id="gate-name" type="text" autocomplete="given-name" placeholder="First name" aria-label="First name">
+    <input id="gate-email" type="email" inputmode="email" autocomplete="email" placeholder="you@email.com" aria-label="Email">
+    <div class="err" id="gate-err" role="alert"></div>
+    <button class="go" id="gate-go">Open all eleven demos</button>
+    <p class="fine">Already an Audio University member? <a href="https://community.audiouniversityonline.com/c/resources/speaker-visualizer" target="_top">Open it from Resources</a>.</p>
+  </div>
+</div>
 <div class="desk-only" role="note">
   <img class="crest" src="img/crest-on-dark.svg" alt="Audio University">
   <div class="title">Speaker Visualizer</div>
@@ -1057,11 +1083,59 @@ DEMOS.forEach((d, i) => {
   if (d.group !== lastGroup) { const gdiv = document.createElement("div"); gdiv.className = "grp"; gdiv.textContent = d.group; nav.insertBefore(gdiv, nav.querySelector(".foot")); lastGroup = d.group; }
   const a = document.createElement("a"); a.href = "#" + d.id; a.innerHTML = `<span class="n">${i + 1}</span><span>${d.title}</span>`; a.dataset.id = d.id; nav.insertBefore(a, nav.querySelector(".foot"));
 });
+// ---------- email gate ----------
+// Same links as the Monitoring Visualizer and the Troubleshooting Lab:
+//   ?optedin=1    people already on the list and members (Circle page /speaker-visualizer, emails), never gated
+//   ?tier=member  available for a members-only page, never gated
+//   bare link     cold visitors (YouTube, Circle page /speaker-visualizer-sign-up): the first demo is free,
+//                 opening a second one asks for a first name and email
+// The gate lives in localStorage, so it is friction for a lead magnet, not access control.
+// KIT_FORM_ID is the numeric id from https://app.kit.com/forms/<id>/subscriptions. Blank it and the gate
+// still works (remembers locally, lets people in); it just stops posting to Kit.
+const KIT_FORM_ID = "10372653"; // Kit form "Speaker Visualizer"
+const GATE_KEY = "sv_subscribed";
+const SV_Q = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(""); } })();
+const SV_MEMBER = SV_Q.get("tier") === "member", SV_OPTED = SV_Q.get("optedin") === "1";
+function gateGet() { try { return localStorage.getItem(GATE_KEY) === "1"; } catch (e) { return false; } }
+function gateSet() { try { localStorage.setItem(GATE_KEY, "1"); } catch (e) {} }
+let gatePassed = SV_MEMBER || SV_OPTED || gateGet();
+if (SV_OPTED) gateSet();
+let gateFirstId = null, gatePending = null;
+function submitToKit(email, firstName) {
+  if (!KIT_FORM_ID) return Promise.resolve(false);
+  try {
+    const body = new URLSearchParams(); body.set("email_address", String(email).trim());
+    if ((firstName || "").trim()) body.set("fields[first_name]", firstName.trim());
+    return fetch("https://app.kit.com/forms/" + KIT_FORM_ID + "/subscriptions", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" }, body: body.toString() }).then(() => true).catch(() => false);
+  } catch (e) { return Promise.resolve(false); }
+}
+const gateEl = $("gate");
+function openGate() { gateEl.hidden = false; setTimeout(() => $("gate-name").focus(), 30); }
+function closeGate() { gateEl.hidden = true; gatePending = null; }
+$("gate-x").onclick = closeGate;
+gateEl.addEventListener("click", e => { if (e.target === gateEl) closeGate(); });
+gateEl.addEventListener("keydown", e => { if (e.key === "Escape") closeGate(); if (e.key === "Enter" && e.target.matches("input")) $("gate-go").click(); e.stopPropagation(); });
+$("gate-go").onclick = () => {
+  const n = $("gate-name"), m = $("gate-email"), err = $("gate-err");
+  n.classList.remove("bad"); m.classList.remove("bad"); err.textContent = "";
+  if (!n.value.trim()) { n.classList.add("bad"); err.textContent = "Please add your first name."; n.focus(); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.value.trim())) { m.classList.add("bad"); err.textContent = "Please check your email address."; m.focus(); return; }
+  submitToKit(m.value, n.value); gateSet(); gatePassed = true;
+  const go = gatePending; closeGate(); if (go) location.hash = go;
+};
 const DESK_ONLY = window.matchMedia("(max-width: 1023px)");
 let dqLast = DESK_ONLY.matches;
 function show() {
   if (DESK_ONLY.matches) { audioStop(); animStop(); current = null; mainEl.innerHTML = ""; return; }
   const id = (location.hash || "").slice(1), d = DEMOS.find(x => x.id === id) || DEMOS[0];
+  if (!gatePassed) {
+    if (gateFirstId === null) gateFirstId = d.id;
+    else if (d.id !== gateFirstId) {
+      const back = current ? current.id : gateFirstId;
+      try { history.replaceState(null, "", location.pathname + location.search + "#" + back); } catch (e) {}
+      gatePending = d.id; openGate(); return;
+    }
+  }
   if (current !== d) { audioStop(); animStop(); }
   current = d; loadCols();
   nav.querySelectorAll("a").forEach(a => { if (a.dataset.id === d.id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
@@ -1089,7 +1163,7 @@ let rz; window.addEventListener("resize", () => {
   clearTimeout(rz); rz = setTimeout(() => current && current.draw(), 80);
 });
 document.addEventListener("keydown", e => {
-  if (!current || e.target.matches("input, select, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!current || !gateEl.hidden || e.target.matches("input, select, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase(), i = DEMOS.indexOf(current);
   if (k === "p") { document.body.classList.toggle("present"); setTimeout(() => current.draw(), 30); }
   else if (k === "d") setDetail(!document.body.classList.contains("detail"));
