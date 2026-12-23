@@ -91,6 +91,20 @@ body.present { grid-template-columns: 1fr; }
   .btn { padding: 4px 9px; font-size: 13px; min-height: 30px; }
   body { grid-template-columns: 220px 1fr; } nav a { font-size: 13.5px; padding: 5px 8px; } nav .grp { padding-top: 8px; }
 }
+/* Email gate (free cold link only), the same one as the Monitoring Visualizer */
+.gate { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.78); display: flex; align-items: center; justify-content: center; padding: 18px; }
+.gate[hidden] { display: none; }
+.gate .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; max-width: 440px; width: 100%; padding: 26px 24px 20px; position: relative; }
+.gate h2 { font-family: var(--font-display); font-weight: 800; font-size: 26px; line-height: 1.12; margin: 0 0 8px; color: var(--ink); }
+.gate p { color: var(--muted); font-size: 15px; line-height: 1.45; margin: 0 0 16px; }
+.gate input { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: var(--ink); background: #0d0d0d; border: 1px solid var(--line); border-radius: 8px; padding: 11px 13px; margin-bottom: 10px; outline: none; }
+.gate input:focus { border-color: var(--accent); }
+.gate input.bad { border-color: #ff6b6b; }
+.gate .err { color: #ff6b6b; font-size: 13px; min-height: 18px; margin: -2px 0 6px; }
+.gate .go { display: block; width: 100%; font: inherit; font-weight: 800; font-size: 16px; color: #000; background: var(--accent); border: 0; border-radius: 8px; padding: 12px; cursor: pointer; }
+.gate .fine { color: var(--muted); font-size: 13px; margin: 14px 0 0; }
+.gate .fine a { color: var(--accent); }
+.gate .x { position: absolute; top: 10px; right: 12px; background: none; border: 0; color: var(--muted); font-size: 22px; cursor: pointer; line-height: 1; }
 .desk-only { display: none; }
 @media (max-width: 1023px) {
   .desk-only { display: flex; flex-direction: column; position: fixed; inset: 0; z-index: 200; overflow: auto; align-items: center; justify-content: center; padding: 24px; text-align: center; color: var(--ink); background: radial-gradient(ellipse at 30% 0%, #1a1a1f 0%, #0e0e10 50%, #08080a 100%); }
@@ -111,6 +125,18 @@ body.present { grid-template-columns: 1fr; }
   <div class="foot"><b>P</b> hide menu · <b>F</b> fullscreen · <b>D</b> all details · <b>arrows</b> next demo<button class="btn" id="detail-btn" aria-pressed="false">Show all details</button></div>
 </nav>
 <main id="main"></main>
+<div class="gate" id="gate" hidden role="dialog" aria-modal="true" aria-labelledby="gate-title">
+  <div class="box">
+    <button class="x" id="gate-x" aria-label="Close">&times;</button>
+    <h2 id="gate-title">Add your email to keep exploring</h2>
+    <p>Enter your email to open the other ten demos for free.</p>
+    <input id="gate-name" type="text" autocomplete="given-name" placeholder="First name" aria-label="First name">
+    <input id="gate-email" type="email" inputmode="email" autocomplete="email" placeholder="you@email.com" aria-label="Email">
+    <div class="err" id="gate-err" role="alert"></div>
+    <button class="go" id="gate-go">Open all eleven demos</button>
+    <p class="fine">Already an Audio University member? <a href="https://community.audiouniversityonline.com/c/resources/speaker-visualizer" target="_top">Open it from Resources</a>.</p>
+  </div>
+</div>
 <div class="desk-only" role="note">
   <img class="crest" src="img/crest-on-dark.svg" alt="Audio University">
   <div class="title">Speaker Visualizer</div>
